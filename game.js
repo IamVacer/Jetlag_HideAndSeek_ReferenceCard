@@ -1,0 +1,196 @@
+'use strict';
+/* The game's questions, clues, costs, clock and links. No page code here, so tests/run.js can check it in Node. */
+const Game=(()=>{
+  const G=typeof Geo!=='undefined'?Geo:require('./geo.js');
+
+  /* ---------- questions, in the order they stand on the card ---------- */
+  const CATS={matching:{n:'Matching',c:'--matching',draw:[3,1],yes:['yes','no']},measuring:{n:'Measuring',c:'--measuring',draw:[3,1],yes:['closer','further']},
+    thermometer:{n:'Thermometer',c:'--thermometer',draw:[2,1],yes:['hotter','colder']},radar:{n:'Radar',c:'--radar',draw:[2,1],yes:['yes','no']},
+    tentacles:{n:'Tentacles',c:'--tentacles',draw:[4,2],yes:[]},photos:{n:'Photos',c:'--photos',draw:[1,1],yes:['sent','cannot']}};
+  const PLACE={airport:'commercial airport',mountain:'mountain',park:'park',amusement:'amusement park',zoo:'zoo',aquarium:'aquarium',golf:'golf course',museum:'museum',movie:'cinema',hospital:'hospital',library:'library',consulate:'foreign consulate',rail:'MRT or LRT station'};
+  const POI=['amusement','zoo','aquarium','golf','museum','movie','hospital','library','consulate'];
+  const EDGE={region:'region border',area:'planning area border',coast:'coastline'};
+  const NONE={'m-street':'street or path','m-landmass':'landmass','s-sea':'sea level','s-water':'body of water','s-hst':'high speed train line','s-intl':'international border'};
+  const Q={},ORDER={};
+  const add=(cat,list)=>{ORDER[cat]=list.map(([id,kind,x,medium])=>{Q[id]={id,cat,kind,x,medium:!!medium};return id})};
+  add('matching',[['m-airport','place','airport'],['m-line','line'],['m-name','name'],['m-street','hand'],['m-div1','div',0],['m-div2','div',1],['m-div3','div',2],['m-mountain','place','mountain'],['m-landmass','hand'],['m-park','place','park'],...POI.map(p=>['m-'+p,'place',p])]);
+  add('measuring',[['s-airport','near','airport'],['s-hst','never'],['s-rail','near','rail'],['s-intl','never'],['s-b1','edge','region'],['s-b2','edge','area'],['s-sea','hand'],['s-water','hand'],['s-coast','edge','coast'],['s-mountain','near','mountain'],['s-park','near','park'],...POI.map(p=>['s-'+p,'near',p])]);
+  add('thermometer',[['t-1','thermo',1000],['t-5','thermo',5000],['t-15','thermo',15000,1]]);
+  add('radar',[...[500,1000,2000,5000,10000,15000,40000,80000,160000].map(r=>['r-'+r,'radar',r]),['r-x','radar',null]]);
+  add('tentacles',['museum','library','movie','hospital'].map(p=>['k-'+p,'tent',p,1]));
+  add('photos',Array.from({length:14},(_,i)=>['p-'+(i+1),'photo',i,i>5]));
+  const TENT=2000; // tentacles reach, metres
+  const DIV=['region','planning area','subzone'];
+  const LINES={NS:'North South Line',EW:'East West Line',CG:'Changi Airport branch',NE:'North East Line',CC:'Circle Line',DT:'Downtown Line',TE:'Thomson-East Coast Line',BP:'Bukit Panjang LRT',SE:'Sengkang LRT, east loop',SW:'Sengkang LRT, west loop',PE:'Punggol LRT, east loop',PW:'Punggol LRT, west loop'};
+  const HUB={CG:'Tanah Merah',SE:'Sengkang',SW:'Sengkang',PE:'Punggol',PW:'Punggol'};
+  const onLine=(s,l)=>HUB[l]===s.n||s.c.some(c=>c.startsWith(l)&&/\d/.test(c));
+
+  const RULES={size:'small',hide:30,ans:5,photo:10,zone:500,loc:'gps',bus:'nobody'}; // rulebook, small game
+  const base=size=>({...RULES,size,hide:size==='medium'?60:30});
+  const km=m=>m>=1000?(m/1000).toFixed(m<10000&&m%1000?m%100?2:1:0).replace(/(\.\d)0$/,'$1')+' km':Math.round(m)+' m';
+
+  /* ---------- the map as this game sees it: only what lies inside the border exists ---------- */
+  const key=ll=>ll[0].toFixed(5)+','+ll[1].toFixed(5);
+  function World(data,play,edits={}){
+    const areas=data.areas.features.filter(f=>play.has(f.properties.n)),inPlay=data.stations.filter(s=>play.has(s.a));
+    const covers=(x,y,slack=0)=>areas.some(f=>G.area(f)(x,y)>=-slack);
+    const lists={rail:inPlay.map(s=>({n:s.n,ll:s.ll,k:key(s.ll)}))},every={},memo=new Map();
+    for(const c in data.places){
+      const off=new Set(edits.off?.[c]||[]);
+      every[c]=[...data.places[c],...(edits.add?.[c]||[])].map(([n,ll])=>({n,ll,k:key(ll)})).filter(p=>covers(...G.xy(p.ll)));
+      lists[c]=every[c].filter(p=>!off.has(p.k));
+    }
+    const edge={};
+    const lines=k=>edge[k]||(edge[k]=(()=>{const out=[];for(const l of data.borders[k]){let run=null;for(let i=1;i<l.length;i++){const a=G.xy(l[i-1]),b=G.xy(l[i]);if(covers((a[0]+b[0])/2,(a[1]+b[1])/2,60)){run?run.push(b):out.push(run=[a,b])}else run=null}}return{near:G.segments(out),any:out.length>0}})());
+    const divs=[data.regions,data.areas,data.subzones];
+    const divAt=(i,ll)=>{const p=G.xy(ll);let b=null,m=-200;for(const f of divs[i].features){const d=G.area(f)(...p);if(d>m){m=d;b=f}}return b}; // up to 200 m off shore still counts
+    const pick=(c,k)=>lists[c].find(p=>p.k===k);
+
+    /* what the seekers' side of a question comes to */
+    function mine(e){
+      const q=Q[e.q];
+      if(q.kind==='place'){const l=lists[q.x],s=e.near&&pick(q.x,e.near),n=s?{it:s,d:G.dist(e.p,s.ll)}:G.nearest(e.p,l);return n?{...n,name:n.it.n}:{none:1}}
+      if(q.kind==='near'){const n=G.nearest(e.p,lists[q.x]);return n?{...n,name:n.it.n}:{none:1}}
+      if(q.kind==='edge'){const l=lines(q.x);return l.any?{d:l.near(...G.xy(e.p))}:{none:1}}
+      if(q.kind==='div'){const f=divAt(q.x,e.p);return f?{it:f,name:f.properties.n}:{lost:1}}
+      if(q.kind==='tent'){const l=lists[q.x].filter(p=>G.dist(e.p,p.ll)<=TENT);return l.length?{list:l}:{none:1}}
+      if(q.kind==='never')return{none:1};
+      return{};
+    }
+    /* margin for the first answer of the pair: yes, closer or hotter */
+    function first(e){
+      const q=Q[e.q],m=mine(e);if(m.none||m.lost)return null;
+      if(q.kind==='place')return G.closest(m.it,lists[q.x]);
+      if(q.kind==='near'){const ps=lists[q.x].map(p=>G.xy(p.ll)),d=m.d;return(x,y)=>{let b=Infinity;for(const p of ps){const h=(p[0]-x)**2+(p[1]-y)**2;if(h<b)b=h}return d-Math.sqrt(b)}}
+      if(q.kind==='edge'){const l=lines(q.x).near;return(x,y)=>m.d-l(x,y)}
+      if(q.kind==='div')return G.area(m.it);
+      if(q.kind==='radar'){const d=G.point(e.p),r=q.x||e.r;return(x,y)=>r-d(x,y)}
+      if(q.kind==='thermo'){const a=G.xy(e.p),b=G.xy(e.p2),L=Math.hypot(b[0]-a[0],b[1]-a[1]);return L?(x,y)=>((x-a[0])**2+(y-a[1])**2-(x-b[0])**2-(y-b[1])**2)/(2*L):null}
+      return null;
+    }
+    function tent(e,a){
+      const m=mine(e);if(m.none)return null;const d=G.point(e.p),reach=(x,y)=>TENT-d(x,y);
+      if(a==='out')return G.neg(reach);const it=m.list.find(p=>p.k===a);return it?G.both([reach,G.closest(it,m.list)]):null;
+    }
+    /* the part of the map, or the stations, that fit an answered question */
+    function clue(e){
+      if(e.s!=='done'||!e.a)return null;
+      const id=JSON.stringify([e.q,e.a,e.p,e.p2,e.r,e.line,e.st,e.near]);if(memo.has(id))return memo.get(id);
+      const q=Q[e.q],yes=e.a===CATS[q.cat].yes[0];let c=null;
+      if(q.kind==='line')c={ok:s=>onLine(s,e.line)===yes};
+      else if(q.kind==='name')c={ok:s=>(s.n.length===e.st.length)===yes};
+      else if(q.kind==='tent'){const f=tent(e,e.a);c=f&&{f}}
+      else{const f=first(e);c=f&&{f:yes?f:G.neg(f)}}
+      memo.set(id,c);return c;
+    }
+    /* stations still possible. Each question is tested on its own, because the hider may walk about the zone between answers;
+       only once the end game starts must one single spot fit them all. */
+    function left(log,rules,gone=[]){
+      const cs=log.map(e=>({e,c:clue(e)})).filter(x=>x.c),end=cs.filter(x=>x.c.f&&x.e.end&&x.e.m!=='station'),joint=end.length>1&&G.both(end.map(x=>x.c.f));
+      const fits=s=>!gone.includes(s.n)&&cs.every(({e,c})=>{
+        if(c.ok)return c.ok(s);
+        if(e.m==='station')return c.f(...G.xy(s.ll))>=-1;
+        const id=JSON.stringify([e.q,e.a,e.p,e.p2,e.r,e.near,s.n,rules.zone]);if(!memo.has(id))memo.set(id,G.touches(c.f,s.ll,rules.zone,GPS));return memo.get(id);
+      })&&(!joint||G.touches(joint,s.ll,rules.zone,GPS));
+      return inPlay.filter(fits);
+    }
+    /* the hider's side: work out the true answer. `at` is where the hider stands, `st` the hider's station */
+    function truth(e,at,st){
+      const q=Q[e.q],[a,b]=CATS[q.cat].yes,m=mine(e);
+      if(m.none)return{a:'null'};
+      if(q.kind==='line')return st?{a:onLine(st,e.line)?a:b}:{need:'station'};
+      if(q.kind==='name')return st?{a:st.n.length===e.st.length?a:b,note:`${st.n} has ${st.n.length} characters, ${e.st} has ${e.st.length}.`}:{need:'station'};
+      if(['hand','photo'].includes(q.kind)||m.lost)return{need:'you'};
+      if(!at)return{need:'place'};
+      const p=G.xy(at),n=q.kind==='place'||q.kind==='near'?G.nearest(at,lists[q.x]):null;
+      if(q.kind==='tent'){
+        const r=TENT-G.dist(e.p,at);if(r<0)return{a:'out',by:-r,note:`You are ${km(TENT-r)} from the seekers.`};
+        const t=G.nearest(at,m.list);return{a:t.it.k,name:t.it.n,by:Math.min(r,G.closest(t.it,m.list)(...p)),note:`${t.it.n} is ${km(t.d)} from you.`};
+      }
+      const f=first(e)(...p),out={a:f>=0?a:b,by:Math.abs(f)};
+      if(q.kind==='place')out.note=`Your nearest: ${n.it.n}, ${km(n.d)}. Theirs: ${m.name}.${f>=0&&n.it!==m.it?' They stand together, so they count as one.':''}`;
+      if(q.kind==='near')out.note=`Yours: ${n.it.n}, ${km(n.d)}. Theirs: ${m.name}, ${km(m.d)}.`;
+      if(q.kind==='edge')out.note=`You are ${km(lines(q.x).near(...p))} away. They are ${km(m.d)} away.`;
+      if(q.kind==='div')out.note=`You are in ${divAt(q.x,at)?.properties.n||'no '+DIV[q.x]}. They are in ${m.name}.`;
+      if(q.kind==='radar')out.note=`You are ${km(G.dist(e.p,at))} apart.`;
+      if(q.kind==='thermo')out.note=`They were ${km(G.dist(e.p,at))} away and are now ${km(G.dist(e.p2,at))} away.`;
+      return out;
+    }
+    return{areas,stations:inPlay,lists,every,mine,clue,left,truth,divAt,pick};
+  }
+  const GPS=25; // metres of GPS error allowed before a station is dropped
+
+  /* ---------- wording: our own short labels ---------- */
+  function ask(e,m={}){
+    const q=Q[e.q],x=PLACE[q.x];
+    switch(q.kind){
+      case'place':return`Is your nearest ${x} the same as mine${m.name?` (${m.name})`:''}?`;
+      case'line':return`Does my train on the ${LINES[e.line]||'line'} stop at your station?`;
+      case'name':return`Is your station's name as long as ${e.st||'mine'}${e.st?` (${e.st.length} characters)`:''}?`;
+      case'div':return`Are you in the same ${DIV[q.x]} as me${m.name?` (${m.name})`:''}?`;
+      case'near':return`Are you closer to a ${x} than I am${m.d!=null?` (${km(m.d)})`:''}?`;
+      case'edge':return`Are you closer to a ${EDGE[q.x]} than I am${m.d!=null?` (${km(m.d)})`:''}?`;
+      case'never':case'hand':return q.cat==='matching'?`Is your ${NONE[q.id]} the same as mine?`:`Are you closer to ${q.id==='s-sea'?'sea level':'a '+NONE[q.id]} than I am?`;
+      case'thermo':return`I moved ${e.p2?km(G.dist(e.p,e.p2)):km(q.x)}. Hotter or colder?`;
+      case'radar':return`Are you within ${q.x||e.r?km(q.x||e.r):'a distance I choose'} of me?`;
+      case'tent':return`Which ${x} within 2 km of me is nearest to you?`;
+      default:return'Send a photo.';
+    }
+  }
+  const WORD={yes:'Yes',no:'No',closer:'Closer',further:'Further',hotter:'Hotter',colder:'Colder',sent:'Photo sent',cannot:'Cannot answer',out:'Not within reach',null:'Null: none on the map'};
+  const said=(e,w)=>e.s==='veto'?'Vetoed':e.s==='open'?'Waiting':WORD[e.a]||w?.pick(Q[e.q].x,e.a)?.n||e.an||String(e.a);
+
+  /* ---------- cost and clock ---------- */
+  const times=(log,q)=>log.filter(e=>e.q===q).length;
+  const limit=(e,rules)=>(Q[e.q].cat==='photos'?rules.photo:rules.ans)*6e4;
+  const over=(ps,a,b,now)=>ps.reduce((n,p)=>n+Math.max(0,Math.min(b,p.b??now)-Math.max(a,p.a)),0);
+  const due=(e,rules,ps=[],now=Date.now())=>{let d=e.t+limit(e,rules);for(const p of[...ps].sort((x,y)=>x.a-y.a))if(p.a<d&&(p.b??now)>e.t)d+=(p.b??now)-Math.max(p.a,e.t);return d};
+  const late=(e,rules,ps,now=Date.now())=>(e.ta??now)>due(e,rules,ps,now);
+  function reward(e,rules,ps,extra=0){
+    if(e.s==='veto')return'No cards: vetoed.';if(e.s==='done'&&late(e,rules,ps))return'No cards: answered late.';
+    const[d,k]=CATS[Q[e.q].cat].draw,n=e.n||1;return`Draw ${d+extra}, keep ${k}${n===1?'':n===2?', then the same again':`, ${n} times over`}.`;
+  }
+  /* the hider's clock. Time stands still while paused and while an answer is late */
+  function clock(round,log,rules,now=Date.now()){
+    if(!round?.t0)return{phase:'setup',run:0,left:rules.hide*6e4};
+    const ps=round.pauses||[],end=round.found??now;let at=round.t0+rules.hide*6e4;
+    for(const p of[...ps].sort((x,y)=>x.a-y.a))if(p.a<at&&(p.b??end)>round.t0)at+=(p.b??end)-Math.max(p.a,round.t0);
+    const open=ps.some(p=>p.b==null);
+    if(end<at&&!round.found)return{phase:'hiding',left:at-end,run:0,at,open};
+    const cut=ps.map(p=>[p.a,p.b??end]);let waiting=false;
+    for(const e of log){const d=due(e,rules,ps,now),t=e.ta??end;if(t>d){cut.push([d,t]);if(e.ta==null)waiting=true}}
+    let run=Math.max(0,end-at),c=at;
+    for(const[a,b]of cut.map(([a,b])=>[Math.max(a,at),Math.min(b,end)]).filter(([a,b])=>b>a).sort((x,y)=>x[0]-y[0])){const s=Math.max(a,c);if(b>s){run-=b-s;c=b}}
+    return{phase:round.found?'found':round.end?'end':'seeking',run,at,open,waiting};
+  }
+  const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+
+  /* ---------- links between the phones. Everything after # stays off the web server ---------- */
+  const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+  const okLL=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>103&&p[0]<104.6&&p[1]>1&&p[1]<1.7;
+  const okS=(s,n=80)=>typeof s==='string'&&s.length>0&&s.length<=n;
+  const okT=t=>Number.isFinite(t)&&t>1.7e12&&t<5e12;
+  const okId=s=>typeof s==='string'&&/^[a-z0-9]{4,16}$/.test(s);
+  const need={line:['line'],name:['st'],place:['p'],near:['p'],edge:['p'],div:['p'],radar:['p'],tent:['p'],thermo:['p','p2']};
+  /* keeps only the fields we know, or returns null */
+  function cleanQ(o){
+    if(!o||!okId(o.u)||!Object.hasOwn(Q,o.q)||!okT(o.t))return null;const q=Q[o.q],e={u:o.u,q:o.q,t:o.t,s:'open',n:Math.min(9,Math.max(1,o.n|0)),m:o.m==='station'?'station':'gps'};
+    if(okLL(o.p))e.p=o.p;if(okLL(o.p2))e.p2=o.p2;if(Object.hasOwn(LINES,o.line??''))e.line=o.line;if(okS(o.st,40))e.st=o.st;if(okS(o.near,30))e.near=o.near;if(Number.isFinite(o.acc))e.acc=Math.round(o.acc);if(o.end)e.end=1;
+    if(q.id==='r-x'){if(!(o.r>=50&&o.r<=2e5))return null;e.r=o.r}
+    return(need[q.kind]||[]).every(k=>e[k])?e:null;
+  }
+  function cleanA(o){
+    if(!o||!okId(o.u)||!okT(o.ta)||!['done','veto','random'].includes(o.s))return null;
+    if(o.s==='done'&&!(okS(o.a,30)))return null;return{u:o.u,s:o.s,ta:o.ta,...(o.s==='done'&&{a:o.a}),...(okS(o.an)&&{an:o.an})};
+  }
+  const pick=(v,l,d)=>l.includes(v)?v:d,num=(v,a,b,d)=>Number.isFinite(v)&&v>=a&&v<=b?v:d;
+  function cleanRules(r={}){const d=base(r.size==='medium'?'medium':'small');return{size:d.size,hide:num(r.hide,1,240,d.hide),ans:num(r.ans,1,60,d.ans),photo:num(r.photo,1,60,d.photo),zone:num(r.zone,100,2000,d.zone),loc:pick(r.loc,['gps','station'],d.loc),bus:pick(r.bus,['nobody','hiders','seekers','both'],d.bus)}}
+  function cleanSetup(o,names){
+    if(!o||!Array.isArray(o.areas))return null;const areas=o.areas.filter(n=>names.includes(n));if(!areas.length)return null;
+    const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,200);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
+    return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
+  }
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanSetup,cleanRules,onLine,key,over};
+})();
+if(typeof module!=='undefined')module.exports=Game;
