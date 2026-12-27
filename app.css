@@ -1,0 +1,51 @@
+/* Map view, tabs and game size. The card styles stay in index.html. */
+[hidden]{display:none!important}
+.top-bar{padding:12px 12px 10px}
+.bar-row{display:flex;gap:8px;max-width:720px;margin:10px auto 0}
+.seg{flex:1;display:flex;background:rgba(0,0,0,.2);border-radius:8px;padding:3px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:6px;background:none;color:#fff;font:800 12px 'Archivo',sans-serif;letter-spacing:.02em;text-transform:uppercase;cursor:pointer;padding:0 4px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
+button:focus-visible{outline:3px solid #005ec4;outline-offset:2px}
+body.map-on{overflow:hidden}
+#view-map{position:fixed;left:0;right:0;bottom:0;top:var(--bar,104px)}
+#map{position:absolute;inset:0;background:#dfe6ea;font-family:'Inter',sans-serif}
+.chips{position:absolute;z-index:500;top:10px;left:0;right:0;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip,.fab{border:0;background:#fff;color:var(--ink);box-shadow:0 1px 5px rgba(0,0,0,.25);font:700 13px 'Archivo',sans-serif;cursor:pointer}
+.chip{flex:none;min-height:40px;padding:0 13px;border-radius:20px;display:flex;align-items:center;gap:7px}
+.chip i{width:14px;height:14px;border-radius:4px;border:3px solid var(--c);background:#fff}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.chip[aria-pressed=true] i{background:var(--c)}
+.fabs{position:absolute;z-index:500;right:10px;top:62px;display:flex;flex-direction:column;gap:8px}
+.fab{width:48px;height:48px;border-radius:12px;display:grid;place-items:center}
+.fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.panel{position:absolute;z-index:600;left:10px;right:10px;bottom:calc(40px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:#fff;border-radius:12px;padding:14px;box-shadow:0 4px 18px rgba(0,0,0,.28);border-top:4px solid var(--red)}
+.panel h2{font:400 19px/1.15 'Archivo Black',sans-serif;text-transform:uppercase;padding-right:44px}
+.panel .x{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;font-size:24px;cursor:pointer;color:var(--ink)}
+.codes{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.codes b{color:#fff;border-radius:5px;padding:3px 8px;font:800 13px 'Archivo',sans-serif}
+.divs{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin-top:10px;font-size:15px}
+.divs dt{color:var(--ink-dim)}.divs dd{font-weight:700}
+.note{margin-top:9px;font-size:13.5px;color:var(--ink-dim)}
+#areas{max-height:72%;overflow:auto}
+.reg{margin-top:12px}.reg>button{font:800 13px 'Archivo',sans-serif;letter-spacing:.08em;text-transform:uppercase;border:0;background:none;color:var(--red);min-height:40px;cursor:pointer}
+.reg div{display:flex;flex-wrap:wrap;gap:6px}
+.reg div button{border:2px solid var(--rule);background:#fff;border-radius:8px;min-height:40px;padding:0 11px;font:600 13px 'Archivo',sans-serif;color:var(--ink);cursor:pointer}
+.reg div button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.lbl{background:none;border:0;box-shadow:none;font:800 11px/1.05 'Archivo',sans-serif;color:#1f2536;text-align:center;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+.lbl:before{display:none}.lbl.sz{font-size:10px;font-weight:700;color:#7e5fa8}.lbl.rg{font:400 15px 'Archivo Black',sans-serif;color:#e63329;text-transform:uppercase}.lbl.st{font-size:11px;color:#1a1a1a}
+.leaflet-control-attribution{font-size:10px}
+.leaflet-tooltip.lbl{padding:0}
+/* bigger labels for outdoor reading, dark text on the two light colours */
+.tile-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
+.tile-label,.tile .tile-distance{font-size:11px}
+.sub-label,.cat-meta{font-size:11px}
+.cat-prompt{font-size:14px}
+#cat-1 .sub-label{color:var(--ink)}
+#cat-3 .tile,#cat-3 .tile-label,#cat-3 .cat-icon,#cat-6 .photo-icon{color:var(--ink)}
+.photo-title{font-size:13.5px}.photo-rules{font-size:12.5px}
+main{padding-bottom:80px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.category{scroll-margin-top:calc(var(--bar,104px) + 10px);animation:none}
+html{scroll-behavior:auto}

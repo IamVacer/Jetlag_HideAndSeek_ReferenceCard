@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#e63329">
-<title>Jet Lag · Hide + Seek · Question Menu</title>
+<title>Jet Lag · Hide + Seek · Singapore</title>
+<meta name="theme-color" content="#e63329">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -392,6 +394,7 @@ footer .dot {
 .category:nth-child(5) { animation-delay: 0.25s; }
 .category:nth-child(6) { animation-delay: 0.3s; }
 </style>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 
@@ -470,10 +473,33 @@ footer .dot {
 </svg>
 
 <header class="top-bar">
-  <h1>QUESTION MENU</h1>
-  <div class="top-bar-sub">Hide + Seek · Medium Game</div>
+  <h1>HIDE + SEEK</h1>
+  <div class="top-bar-sub">Singapore · <span class="game-size">small game</span></div>
+  <div class="bar-row">
+    <div class="seg" role="group" aria-label="View"><button data-view="map">Map</button><button data-view="q">Questions</button></div>
+    <div class="seg" role="group" aria-label="Game size"><button data-size="small">Small</button><button data-size="medium">Medium</button></div>
+  </div>
 </header>
 
+<div id="view-map">
+  <div id="map"></div>
+  <div class="chips" role="group" aria-label="Map layers">
+    <button class="chip" data-layer="regions" style="--c:#e63329"><i></i>1 Regions</button>
+    <button class="chip" data-layer="areas" style="--c:#5c6b99"><i></i>2 Planning areas</button>
+    <button class="chip" data-layer="subzones" style="--c:#a184cc"><i></i>3 Subzones</button>
+    <button class="chip" data-layer="stations" style="--c:#8a8a8a"><i></i>Stations</button>
+    <button class="chip" data-layer="lines" style="--c:#2ba049"><i></i>Lines</button>
+    <button class="chip" data-layer="zones" style="--c:#e87a2c"><i></i>500 m zones</button>
+  </div>
+  <div class="fabs">
+    <button class="fab" id="btn-gps" aria-label="Show my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <button class="fab" id="btn-home" aria-label="Show the whole game area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="fab" id="btn-areas" aria-label="Change the game border"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button>
+  </div>
+  <section class="panel" id="info" hidden aria-live="polite"><button class="x" aria-label="Close">&times;</button><div id="info-body"></div></section>
+  <section class="panel" id="areas" hidden><button class="x" aria-label="Close">&times;</button><h2>Game border</h2><p class="note" id="count"></p><div class="reg"><button id="reset-areas">Reset to Central Region</button></div><div id="area-list"></div></section>
+</div>
+<div id="view-q" hidden>
 <main>
 
   <!-- 1. MATCHING -->
@@ -500,10 +526,9 @@ footer .dot {
     <div class="subsection">
       <div class="sub-label">Administrative Divisions</div>
       <div class="tile-grid">
-        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">1st Admin Division</div></div>
-        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">2nd Admin Division</div></div>
-        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">3rd Admin Division</div></div>
-        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">4th Admin Division</div></div>
+        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">1st Division: Region</div></div>
+        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">2nd Division: Planning Area</div></div>
+        <div class="tile"><svg><use href="#i-admin-div"/></svg><div class="tile-label">3rd Division: Subzone</div></div>
       </div>
     </div>
 
@@ -562,8 +587,8 @@ footer .dot {
       <div class="sub-label">Borders</div>
       <div class="tile-grid">
         <div class="tile"><svg><use href="#i-border"/></svg><div class="tile-label">International Border</div></div>
-        <div class="tile"><svg><use href="#i-border"/></svg><div class="tile-label">1st Admin Div Border</div></div>
-        <div class="tile"><svg><use href="#i-border"/></svg><div class="tile-label">2nd Admin Div Border</div></div>
+        <div class="tile"><svg><use href="#i-border"/></svg><div class="tile-label">Region Border</div></div>
+        <div class="tile"><svg><use href="#i-border"/></svg><div class="tile-label">Planning Area Border</div></div>
       </div>
     </div>
 
@@ -616,7 +641,7 @@ footer .dot {
       <div class="tile-grid">
         <div class="tile distance-only"><div class="tile-label">1 km</div></div>
         <div class="tile distance-only"><div class="tile-label">5 km</div></div>
-        <div class="tile distance-only"><div class="tile-label">15 km</div></div>
+        <div class="tile distance-only" data-medium><div class="tile-label">15 km</div></div>
       </div>
     </div>
   </section>
@@ -644,12 +669,13 @@ footer .dot {
         <div class="tile distance-only"><div class="tile-label">40 km</div></div>
         <div class="tile distance-only"><div class="tile-label">80 km</div></div>
         <div class="tile distance-only"><div class="tile-label">160 km</div></div>
+        <div class="tile distance-only"><div class="tile-label">Choose</div></div>
       </div>
     </div>
   </section>
 
   <!-- 5. TENTACLES -->
-  <section class="category" id="cat-5" style="--cat-color: var(--tentacles);">
+  <section class="category" id="cat-5" data-medium style="--cat-color: var(--tentacles);">
     <div class="cat-head">
       <div class="cat-icon"><svg><use href="#i-tentacles"/></svg></div>
       <div class="cat-title-block">
@@ -737,7 +763,7 @@ footer .dot {
       </div>
     </div>
 
-    <div class="subsection">
+    <div class="subsection" data-medium>
       <div class="sub-label">Medium Add-ons · 10 min</div>
       <div class="photo-list">
         <div class="photo-card wide">
@@ -820,7 +846,7 @@ footer .dot {
 </main>
 
 <footer>
-  Unofficial Reference <span class="dot"></span> Medium Game <span class="dot"></span> Personal Use
+  Unofficial Reference <span class="dot"></span> <span class="game-size">small game</span> <span class="dot"></span> Personal Use
 </footer>
 
 <nav class="quick-nav" aria-label="Quick navigation">
@@ -828,18 +854,13 @@ footer .dot {
   <button class="quick-nav-btn" data-jump="cat-2" style="--cat-color: var(--measuring);" aria-label="Measuring"><svg><use href="#i-measuring"/></svg></button>
   <button class="quick-nav-btn" data-jump="cat-3" style="--cat-color: var(--thermometer);" aria-label="Thermometer"><svg><use href="#i-thermometer"/></svg></button>
   <button class="quick-nav-btn" data-jump="cat-4" style="--cat-color: var(--radar);" aria-label="Radar"><svg><use href="#i-radar"/></svg></button>
-  <button class="quick-nav-btn" data-jump="cat-5" style="--cat-color: var(--tentacles);" aria-label="Tentacles"><svg><use href="#i-tentacles"/></svg></button>
+  <button class="quick-nav-btn" data-medium data-jump="cat-5" style="--cat-color: var(--tentacles);" aria-label="Tentacles"><svg><use href="#i-tentacles"/></svg></button>
   <button class="quick-nav-btn" data-jump="cat-6" style="--cat-color: var(--photos);" aria-label="Photos"><svg><use href="#i-photos"/></svg></button>
 </nav>
+</div>
 
-<script>
-document.querySelectorAll('[data-jump]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const target = document.getElementById(btn.dataset.jump);
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-});
-</script>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
 
 </body>
 </html>
