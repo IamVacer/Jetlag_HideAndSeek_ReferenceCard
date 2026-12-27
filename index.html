@@ -476,14 +476,16 @@ footer .dot {
   <h1>HIDE + SEEK</h1>
   <div class="top-bar-sub">Singapore · <span class="game-size">small game</span></div>
   <div class="bar-row">
-    <div class="seg" role="group" aria-label="View"><button data-view="map">Map</button><button data-view="q">Questions</button></div>
-    <div class="seg" role="group" aria-label="Game size"><button data-size="small">Small</button><button data-size="medium">Medium</button></div>
+    <div class="seg" role="group" aria-label="View"><button data-view="map">Map</button><button data-view="q">Questions</button><button data-view="clues">Clues</button><button data-view="round">Round</button></div>
   </div>
+  <button id="update" hidden>A newer version is ready. Tap to load it. Your game is kept.</button>
+  <button id="strip" hidden><span id="strip-text"></span><b id="strip-time"></b></button>
 </header>
 
 <div id="view-map">
   <div id="map"></div>
   <div class="chips" role="group" aria-label="Map layers">
+    <button class="chip" data-layer="shade" style="--c:#5b6070"><i></i>Clue shading</button>
     <button class="chip" data-layer="regions" style="--c:#e63329"><i></i>1 Regions</button>
     <button class="chip" data-layer="areas" style="--c:#5c6b99"><i></i>2 Planning areas</button>
     <button class="chip" data-layer="subzones" style="--c:#a184cc"><i></i>3 Subzones</button>
@@ -496,6 +498,7 @@ footer .dot {
     <button class="fab" id="btn-home" aria-label="Show the whole game area"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="fab" id="btn-areas" aria-label="Change the game border"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button>
   </div>
+  <button id="left" hidden></button>
   <section class="panel" id="info" hidden aria-live="polite"><button class="x" aria-label="Close">&times;</button><div id="info-body"></div></section>
   <section class="panel" id="areas" hidden><button class="x" aria-label="Close">&times;</button><h2>Game border</h2><p class="note" id="count"></p><div class="reg"><button id="reset-areas">Reset to Central Region</button></div><div id="area-list"></div></section>
 </div>
@@ -859,8 +862,18 @@ footer .dot {
 </nav>
 </div>
 
+<div id="view-clues" hidden><main id="clues"></main></div>
+<div id="view-round" hidden><main id="round"></main></div>
+
+<div id="veil" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Question" tabindex="-1" hidden></section>
+<div id="toast" role="status" hidden></div>
+
 <script src="vendor/leaflet.js"></script>
+<script src="geo.js"></script>
+<script src="game.js"></script>
 <script src="app.js"></script>
+<script src="track.js"></script>
 
 </body>
 </html>
