@@ -32,7 +32,7 @@ const Help=(()=>{
       [null,'Send the link again / Ask the hider to answer again','Sends the same question once more. Use it if the link was lost or the answer was wrong. It does not count as a second question.'],
       [null,'Change the question and ask again','Use it if you sent the wrong position or distance. The new question replaces the old one on both phones, at no extra cost.'],
       [null,'Randomized','Tap it when the hider plays Randomize. The app picks another question from the same category.'],
-      [null,'Yes, No and the other answers','Enter the answer by hand, or correct a wrong one.'],
+      [null,'Yes, No and the other answers','Enter the answer by hand, or correct a wrong one. It changes this phone only.'],
       [null,'Asked by mistake: take it back','Removes the question, so it does not count as asked. Use it if you picked the wrong question, then ask the right one.'],
       [null,'Banned by a curse','Marks the question as banned for this round. Tap it again under Clues to lift the ban.']],
     answer:[
@@ -42,6 +42,8 @@ const Help=(()=>{
       [null,'The other answers','Tap one of these instead if the app is wrong.'],
       [null,'Change my answer','Under Clues, tap a question you answered. Pick the right answer and send the new link; it replaces the old one on both phones.'],
       [null,'Send the answer again','Sends the same answer once more, if the seekers never got it.'],
+      [null,'Yes, No and the other answers, under a question you answered','Corrects the answer on this phone only. Nothing is sent. Use it once you have both agreed by talking.'],
+      [null,'Next: my answer','No link came? Tap the question on the Questions page, fill in where the seekers are, and the app works out your answer. Tell them yourself.'],
       [null,'Play Veto','You refuse to answer. The question still counts as asked, and you draw no cards.'],
       [null,'Play Randomize','The seekers must ask another question, picked by chance from the same category.'],
       [null,'Close call warning','You are so near the dividing line that GPS could be wrong. Check in your map app first.']],
@@ -50,6 +52,9 @@ const Help=(()=>{
       ['#clues [data-do=view]','See the map','Goes to the map with the shading.'],
       ['#paste,#clues [data-do=paste]','Link from the other phone','If tapping a link in your chat opens the wrong browser, copy the link, paste it here and tap "Open it".'],
       ['#clues [data-do=entry]','Asked','Every question so far. Tap one to ask it again, change your answer, or remove it.'],
+      ['#clues [data-do=addhand]','Add a question by hand','For a question that was asked or answered by voice. It is noted on this phone only.'],
+      ['#clues [data-do=sendlist]','Send all my clues','One link with every question and answer. The other phone can swap its list for this one. Use it when the two phones no longer match. The hider\'s station is never in it.'],
+      ['#clues [data-do=clearclues]','Clear all clues','Empties the list on this phone so you can start the clues again. The clock keeps running. Undo brings them back.'],
       ['#clues [data-do=ban]','Banned','Questions banned by a curse. Tap one to lift its ban.']],
     round:[
       ['#gc','Game code','Any word you both agree on. Type the same one on both phones; links from another game are then refused.'],

@@ -80,13 +80,30 @@ const Track=(()=>{
   let D=null; // the question being prepared
   function tile(q){
     if(S.role!=='hide'&&S.rules.off.includes(q)&&open()?.q!==q)return sheet(()=>head(qname(q),CATS[Q[q].cat].c)+'<p>The house rules block this question. Change that under Round.</p>');
-    if(S.role==='hide')return sheet(()=>head(`${CATS[Q[q].cat].n}: ${NAMES[q]}`,CATS[Q[q].cat].c)+`<p>You are hiding. Open the link the seekers send you, or paste it under Clues, and this phone works out the answer.</p>`);
+    if(S.role==='hide'){D={q,hand:1};return sheet(handBody)}
     const o=open();if(o&&o.q!==q)return sheet(()=>head('One at a time')+`<p>${esc(name(o))} is still waiting for its answer.</p>${btn('Go to that question','entry',o.u,'main')}`);
     if(o)return entry(o.u);
     D={q};const k=Q[q].kind;if(k==='radar'&&!Q[q].x)D.r=3000;
     if(!GPS.fix&&!spot&&k!=='photo')navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')GPS.start()}).catch(()=>{});
     sheet(askBody);
   }
+  /* the hider types in a question the seekers asked by voice, when no link arrives */
+  const handQ=()=>Game.cleanQ({q:D.q,u:uid(),t:now(),m:mode(),n:cost(D.q),p:D.p,p2:D.p2,r:Q[D.q].x?undefined:D.r,line:D.line,st:D.st,near:D.near,end:S.round.end?1:0});
+  function handBody(){
+    if(!W)return head('Loading')+'<p>The map is still loading.</p>';
+    const q=Q[D.q],k=q.kind,e=handQ(),names=[...W.stations].sort((a,b)=>a.n<b.n?-1:1).map(s=>[s.n,s.n]),m=D.p&&k==='place'?W.mine({q:q.id,p:D.p,near:D.near}):{};
+    const spotBox=(key,label)=>{const v=D[key+'n'];return`<label class="f">${label} ${sel('h-'+key,[['',D[key]&&!v?'Picked on the map':'Choose a station'],...names],v||'')}</label>${btn('Or pick it on the map','pickhand',key)}`};
+    let h=head(qname(q.id),CATS[q.cat].c)+'<p>You are hiding, so the seekers ask this one. Open their link, or paste it under Clues.</p><p class="note">No link? Talk to them, then fill in what they asked. It is saved on this phone only.</p>';
+    if(q.id==='r-x')h+=`<label class="f">Distance in metres <input id="d-r" data-in="d-r" type="number" inputmode="numeric" min="50" max="200000" value="${D.r||''}"></label>`;
+    if(k==='line')h+=`<label class="f">The line they are riding ${sel('d-line',[['','Choose'],...Object.entries(LINES)],D.line||'')}</label>`;
+    if(k==='name')h+=`<label class="f">Their nearest station ${sel('d-st',[['','Choose'],...names],D.st||'')}</label>`;
+    if(k==='thermo')h+=spotBox('p','Where they started')+spotBox('p2','Where they are now');
+    else if(['place','near','edge','div','radar','tent'].includes(k))h+=spotBox('p','Where the seekers are');
+    if(m.it){const l=W.lists[q.x].map(p=>({...p,d:Geo.dist(D.p,p.ll)})).sort((a,b)=>a.d-b.d).slice(0,8);h+=`<label class="f">Their nearest ${PLACE[q.x]} ${sel('d-near',l.map(p=>[p.k,`${p.n}, ${km(p.d)}`]),m.it.k)}</label>`}
+    return h+btn('Next: my answer','handok','','main'+(e?'':' off'));
+  }
+  act.pickhand=key=>wait('Tap the place on the map',p=>{D[key]=p;D[key+'n']=D.near=null;sheet(handBody)});
+  act.handok=()=>{const e=handQ();if(!e)return toast('Fill in the details first.');e.hand=1;incoming(e)};
   const draft=()=>{const h=here(),k=Q[D.q].kind,e={q:D.q};
     const was=D.redo&&S.log.find(x=>x.u===D.redo);
     if(k==='thermo'&&was){e.p=was.p;if(h)e.p2=h.ll}else if(k==='thermo'){if(S.thermo?.q===D.q){e.p=S.thermo.p;if(h)e.p2=h.ll}}else if(h&&k!=='photo')e.p=h.ll;
@@ -153,9 +170,10 @@ const Track=(()=>{
     if(!S.log.some(e=>e.u===u))return close();
     sheet(()=>{
       const e=S.log.find(e=>e.u===u);if(!e||!W)return'<p>Gone.</p>';const q=Q[e.q],c=CATS[q.cat],m=e.p?W.mine(e):{};let h=head(name(e),c.c)+`<div class="ask">${esc(text(e))}</div>`;
-      if(S.role==='hide'&&e.s!=='open')return h+`<p>You answered: <b>${esc(Game.said(e,W))}</b></p>${btn('Change my answer','reanswer',u,'main')}${btn('Send the answer again','resendans',u)}${btn('Remove this question','drop',u,'link')}${btn('What do these buttons do?','help','answer','link')}`;
-      if(e.s==='open')h+=`<p>Asked at ${at(e.t)}. <b data-tick="due" data-u="${u}"></b></p>`;else h+=`<p>Answer: <b>${esc(Game.said(e,W))}</b>. ${esc(Game.reward(e,S.rules,S.round.pauses,S.chalice))}</p>`;
-      h+=`<p class="note">${e.s==='open'?'What did the hider say?':'Wrong? Tap the right answer.'}</p><div class="row wrap">`;
+      if(S.role==='hide'&&e.s==='open')return h+`<p>Asked at ${at(e.t)}. Not answered on this phone.</p>${btn('Answer it','reanswer',u,'main')}${btn('Remove this question','drop',u,'link')}${btn('What do these buttons do?','help','answer','link')}`;
+      if(S.role==='hide')h+=`<p>You answered: <b>${esc(Game.said(e,W))}</b></p>${btn('Change my answer','reanswer',u,'main')}${e.hand?'':btn('Send the answer again','resendans',u)}`;
+      else if(e.s==='open')h+=`<p>Asked at ${at(e.t)}. <b data-tick="due" data-u="${u}"></b></p>`;else h+=`<p>Answer: <b>${esc(Game.said(e,W))}</b>. ${esc(Game.reward(e,S.rules,S.round.pauses,S.chalice))}</p>`;
+      h+=`<p class="note">${e.s==='open'?'What did the hider say?':'Wrong, and you have talked about it? Tap the right answer. It changes this phone only.'}</p><div class="row wrap">`;
       const mark=a=>e.s==='done'&&e.a===a?'on':'';
       if(q.kind==='tent')h+=(m.list||[]).map(p=>btn(esc(p.n),'answer',u+'|'+p.k,mark(p.k))).join('')+btn('Not within reach','answer',u+'|out',mark('out'));
       else h+=c.yes.map(a=>btn(Game.WORD[a],'answer',u+'|'+a,'yn '+mark(a))).join('');
@@ -163,11 +181,11 @@ const Track=(()=>{
       if(e.s==='open'&&S.role!=='hide')h+=btn('Randomized','random',u);
       h+='</div>';
       if(S.role!=='hide'&&!e.old)h+=`<p class="note">Sent the wrong thing?</p>${btn(e.s==='open'?'Send the link again':'Ask the hider to answer again','resend',u)}${btn('Change the question and ask again','redo',u)}`;
-      return h+btn(e.s==='open'?'Asked by mistake: take it back':'Remove this question','drop',u,'link')+btn('What do these buttons do?','help','ask','link');
+      return h+btn(e.s==='open'?'Asked by mistake: take it back':'Remove this question','drop',u,'link')+btn('What do these buttons do?','help',S.role==='hide'?'answer':'ask','link');
     });
   }
   act.entry=entry;
-  act.answer=x=>{const[u,a]=x.split('|');close();save(s=>{const e=s.log.find(e=>e.u===u);if(!e)return;e.ta??=now();if(a==='veto'){e.s='veto';delete e.a}else{e.s='done';e.a=a}});after(u)};
+  act.answer=x=>{const[u,a]=x.split('|');close();save(s=>{const e=s.log.find(e=>e.u===u);if(!e)return;e.ta??=now();delete e.an;if(a==='veto'){e.s='veto';delete e.a}else{e.s='done';e.a=a}});after(u)};
   function after(u,lead=''){const e=S.log.find(e=>e.u===u);if(!e)return;const c=W?.clue(e);toast(`${lead}${Game.said(e,W)}. ${c?`${fits.length} of ${W.stations.length} stations left.`:'Noted. It rules nothing out.'}`)}
   act.drop=u=>{close();save(s=>{s.log=s.log.filter(e=>e.u!==u);if(s.role!=='hide')s.gone=[...s.gone,u].slice(-5)});toast('Removed. Undo is under Clues.')};
   act.ban=q=>{close();save(s=>s.bans=s.bans.includes(q)?s.bans.filter(x=>x!==q):[...s.bans,q])};
@@ -200,19 +218,19 @@ const Track=(()=>{
     if(!byStation&&!kinds&&!['hand','photo','never'].includes(q.kind)){h+=whereBox();if(st&&h0&&Geo.dist(h0.ll,st.ll)>S.rules.zone+GPSLACK)h+=`<p class="warn">You are ${km(Geo.dist(h0.ll,st.ll))} from ${esc(st.n)}, outside your hiding zone.</p>`}
     if(t.a){h+=`<p class="big">${esc(t.name||Game.WORD[t.a])}</p>${t.note?`<p>${esc(t.note)}</p>`:''}`;if(t.by<Math.max(GPSLACK,h0?.acc||0)&&!byStation)h+=`<p class="warn">Close call: only ${km(t.by)} from the dividing line, and GPS can be off by that much. Check it in your map app.</p>`}
     else h+=`<p class="note">${t.need==='you'?'Work this one out yourself, then tap the answer.':t.need==='station'?'Choose your station to get the answer.':'Set your position to get the answer.'}</p>`;
-    h+='<div class="row wrap">';const mk=(a,l)=>btn(t.a===a?'Send: '+l:l,'reply',a,t.a===a?'main':'');
+    h+='<div class="row wrap">';const mk=(a,l)=>btn(t.a===a?(e.hand?'Save: ':'Send: ')+l:l,'reply',a,t.a===a?'main':'');
     if(q.kind==='tent'){const l=(W.mine(e).list||[]);h+=[...l.map(p=>[p.k,esc(p.n)]),['out','Not within reach']].sort((a,b)=>(b[0]===t.a)-(a[0]===t.a)).map(([a,l])=>mk(a,l)).join('')}
     else h+=[...c.yes].sort((a,b)=>(b===t.a)-(a===t.a)).map(a=>mk(a,Game.WORD[a])).join('');
     if(t.a==='null'||q.kind==='hand'||q.kind==='never')h+=mk('null','Null: none on the map');
-    return h+btn('Play Veto','reply','veto')+btn('Play Randomize','reply','random')+'</div><p class="note">Your position stays on this phone. Only the answer is sent.</p>'+btn('What do these buttons do?','help','answer','link');
+    return h+btn('Play Veto','reply','veto')+(e.hand?'':btn('Play Randomize','reply','random'))+`</div><p class="note">${e.hand?'Nothing is sent. Tell the seekers the answer yourself.':'Your position stays on this phone. Only the answer is sent.'}</p>`+btn('What do these buttons do?','help','answer','link');
   }
   const GPSLACK=25;
   act.see=()=>{const e=I;close();view('map');map.setView([(e.p2||e.p)[1],(e.p2||e.p)[0]],15);seek.clearLayers();[e.p,e.p2].filter(Boolean).forEach((p,i)=>L.circleMarker([p[1],p[0]],{pane:'stations',radius:10,color:'#fff',weight:3,fillColor:'#e63329',fillOpacity:1}).bindTooltip(e.p2?i?'End':'Start':'Seekers',{permanent:true,direction:'top',className:'lbl sk'}).on('click',()=>sheet(answerBody)).addTo(seek));toast('Tap the red dot to go back to the question.')};
   act.reply=a=>{
     const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=S.log.find(x=>x.u===e.u)?.ta??now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
     save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
-    const done={...e,...ans};close();share(`${name(e)}. ${s==='veto'?'I play Veto.':s==='random'?'I play Randomize: ask another.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
-    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,S.chalice))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
+    const done={...e,...ans};close();if(!e.hand)share(`${name(e)}. ${s==='veto'?'I play Veto.':s==='random'?'I play Randomize: ask another.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
+    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,S.chalice))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
     act.again=()=>share(`${name(e)}. ${s==='veto'?'I play Veto.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
   };
   act.reanswer=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{a,an,ta,s,x,swap,...q}=e;incoming(q)};
@@ -223,7 +241,7 @@ const Track=(()=>{
 
   /* ---------- links coming in ---------- */
   function take(raw){
-    const m=/[#?&]?([qas])=([\w-]{8,60000})/.exec(String(raw).slice(String(raw).lastIndexOf('#')));let o=null;if(m)try{o=Game.dec(m[2])}catch{}
+    const m=/[#?&]?([qasc])=([\w-]{8,60000})/.exec(String(raw).slice(String(raw).lastIndexOf('#')));let o=null;if(m)try{o=Game.dec(m[2])}catch{}
     if(!o)return toast('That is not a link from this game.');
     const fit=Game.linkFits(code().game,o.g);
     if(fit!=='ok')return sheet(()=>head(fit==='need'?'Enter the game code first':'Not from this game')+`<p>${fit==='need'?'This link is from a game with a game code. Enter the same code under Round, then open the link again.':'This link does not carry your game code. Check both phones have the same one under Round, then send it again.'}</p>${btn('Open Round','view','round','main')}${btn('Close','close')}`);
@@ -237,11 +255,27 @@ const Track=(()=>{
       if(a.s==='done'&&Q[e.q].kind!=='tent'&&![...CATS[Q[e.q].cat].yes,'null'].includes(a.a))return toast('That answer does not fit the question.');
       const was=e.s==='open'?'':Game.said(e,W),is=Game.said({...e,...a},W);
       close();save(s=>Object.assign(s.log.find(x=>x.u===a.u),{s:a.s,ta:a.ta},a.a?{a:a.a}:{},a.an?{an:a.an}:{}));view('map');return after(a.u,was&&was!==is?`Changed from ${was} to `:'')}
+    if(m[1]==='c')return takeList(o);
     const s=Game.cleanSetup(o,app.areaNames);if(!s)return toast('That rules link is damaged. Ask for it again.');
     sheet(()=>head('Rules from the other phone')+`<ul class="plain">${ruleLines(s.rules).map(l=>`<li>${l}</li>`).join('')}<li>Border: ${s.areas.length} planning areas</li>${s.t0?`<li>Round started at ${at(s.t0)}</li>`:''}</ul>${btn('Use these rules','usethem','','main')}${btn('Keep mine','close')}`);
     act.usethem=()=>{close();save(x=>{x.rules=s.rules;x.edits=s.edits;x.round=Game.joinRound(x.round,s.t0);if(s.t0){const n=x.log.length;x.log=x.log.filter(e=>e.t>=s.t0);if(x.log.length<n)x.bans=[];if(x.thermo?.t<s.t0)x.thermo=null}});store.set('size',s.rules.size);app.setPlay(s.areas);toast('Both phones now use the same rules.')};
   }
-  function hash(){if(!app||!/^#[qas]=/.test(location.hash))return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);take(h)}
+  /* the whole clue list from the other phone, for when the two have drifted apart */
+  function takeList(o){
+    if(!W)return toast('The map is still loading. Try again in a moment.');
+    const l=Game.cleanLog(o.log);if(!l.length)return toast('That clue list is damaged. Ask for it again.');
+    const bad=o.log.length-l.length,gone=Array.isArray(o.gone)?W.stations.map(s=>s.n).filter(n=>o.gone.includes(n)):[],bans=Array.isArray(o.bans)?[...new Set(o.bans.filter(q=>Object.hasOwn(Q,q)))]:[];
+    /* the hider's list never holds the question still waiting here, so that one stays */
+    const wait=()=>S.role==='seek'&&!l.some(e=>e.s==='open')?S.log.filter(e=>e.s==='open'&&!l.some(x=>x.u===e.u)):[];
+    const line=(log,g)=>`${log.length} asked, ${W.left(log.filter(e=>!e.old),S.rules,g).length} stations left`;
+    sheet(()=>head('Clues from the other phone')+`<ul class="plain"><li>Theirs: <b>${line(l,gone)}</b>${o.t>0?`, sent at ${at(o.t)}`:''}</li><li>Yours now: <b>${line(S.log,S.round.gone)}</b></li></ul>${o.t<S.round.t0-6e5?'<p class="warn">This list is from before this round started.</p>':''}${bad?`<p class="warn">${bad} of their questions could not be read and will be missing.</p>`:''}${wait().length?'<p class="note">Your waiting question stays.</p>':''}<p>Their list replaces yours. Undo is under Clues.</p>${btn('Use their clues','uselist','','main')}${btn('Keep mine','close')}`);
+    act.uselist=()=>{close();save(s=>{s.log=[...l,...wait()];s.bans=bans;s.round.gone=gone});view('clues');toast(`Clues replaced. ${fits.length} of ${W.stations.length} stations left.`)};
+  }
+  act.sendlist=()=>{const log=Game.cleanLog(S.log);if(!log.length)return toast('There are no clues to send yet.');share(`Hide and seek: all ${log.length} clues. Open this to replace the clues on your phone.`,link('c',{t:now(),log,bans:S.bans,gone:S.round.gone}))};
+  act.clearclues=()=>sheet(()=>head('Clear all clues?')+`<p>This removes every question and answer from this phone, so the map is clear again. The clock, the rules and the other phone do not change.</p><p class="note">Questions then count as never asked here. Undo is under Clues.</p>${btn('Clear them','clearok','','main')}${btn('Keep them','close')}`);
+  act.clearok=()=>{close();save(s=>{s.log=[];s.bans=[];s.thermo=null});toast('Clues cleared on this phone.')};
+  act.addhand=()=>{view('q');toast(S.role==='hide'?'Tap the question the seekers asked.':'Tap the question, set where you asked from, then tap "Already asked another way".')};
+  function hash(){if(!app||!/^#[qasc]=/.test(location.hash))return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);take(h)}
   addEventListener('hashchange',hash);
   act.paste=async()=>{let t=$('#paste')?.value.trim();if(!t)try{t=await navigator.clipboard.readText()}catch{}t?take(t):toast('Paste the link into the box first.')};
 
@@ -254,6 +288,7 @@ const Track=(()=>{
     h+=`<div class="row">${btn('Undo','undo','',S.undo.length?'':'off')}${btn('See the map','view','map')}</div></section>`;
     h+=`<section class="category"><label class="cat-title" for="paste">Link from the other phone</label><p class="note">Tapping it in your chat is enough. If it opens somewhere else, paste it here.</p><input id="paste" placeholder="Paste the link" autocomplete="off">${btn('Open it','paste')}</section>`;
     h+=`<section class="category"><div class="cat-title">Asked</div>${l.length?`<ol class="log">${l.map(row).join('')}</ol>`:'<p class="note">Nothing yet. Tap a question on the Questions page.</p>'}</section>`;
+    h+=`<section class="category"><div class="cat-title">Fix the clues</div><p class="note">Link gone wrong? Talk to each other, then put it right here. To change one answer, tap it in the list above.</p><div class="row wrap">${btn('Add a question by hand','addhand')}${btn('Send all my clues','sendlist','',S.log.length?'':'off')}${btn('Clear all clues','clearclues','',S.log.length?'':'off')}</div><p class="note">"Send all my clues" makes the other phone match this one.</p></section>`;
     if(old.length)h+=`<section class="category"><div class="cat-title">Before the move</div><p class="note">These no longer shade the map, but they still count as asked.</p><ol class="log">${[...old].reverse().map(row).join('')}</ol></section>`;
     if(S.bans.length)h+=`<section class="category"><div class="cat-title">Banned</div><div class="row wrap">${S.bans.map(q=>btn(`${esc(CATS[Q[q].cat].n)}: ${esc(NAMES[q])}`,'ban',q)).join('')}</div><p class="note">Tap one to lift its ban.</p></section>`;
     return h;
@@ -371,11 +406,12 @@ const Track=(()=>{
 
   /* ---------- events ---------- */
   document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b){if(b.classList.contains('off'))return toast(S.undo.length||b.dataset.do!=='undo'?'Not yet: see the note above.':'Nothing to undo.');return act[b.dataset.do]?.(b.dataset.x,b)}const t=e.target.closest('[data-q]');if(t)tile(t.dataset.q)});
-  const CH={'d-line':v=>D.line=v,'d-st':v=>D.st=v,'d-near':v=>D.near=v,'my-st':v=>save(s=>s.station=v||null),chalice:(v,t)=>save(s=>s.chalice=t.checked?1:0),
+  const putHand=(k,v)=>{D[k]=W.stations.find(s=>s.n===v)?.ll;D[k+'n']=v;D.near=null};
+  const CH={'d-line':v=>D.line=v,'d-st':v=>D.st=v,'d-near':v=>D.near=v,'h-p':v=>putHand('p',v),'h-p2':v=>putHand('p2',v),'my-st':v=>save(s=>s.station=v||null),chalice:(v,t)=>save(s=>s.chalice=t.checked?1:0),
     block:(v,t)=>rule(s=>s.rules.off=t.checked?[...s.rules.off,t.dataset.k]:s.rules.off.filter(q=>q!==t.dataset.k)),
     rule:(v,t)=>rule(s=>s.rules[t.dataset.k]=+v),tick:(v,t)=>{const{c,k}=t.dataset;save(s=>{const l=new Set(s.edits.off[c]||[]);t.checked?l.delete(k):l.add(k);s.edits.off[c]=[...l]},false);world();render()}};
   document.addEventListener('change',e=>{const k=e.target.dataset?.ch;if(k){CH[k]?.(e.target.value,e.target);if(!['tick','mv'].includes(k))again()}});
-  document.addEventListener('input',e=>{if(['gc','pc'].includes(e.target.id))typed[e.target.id]=e.target.value;if(e.target.dataset?.in==='d-r'){const v=Math.round(+e.target.value);D.r=v>=50&&v<=2e5?v:null;const a=$('.ask');if(a&&D.r)a.textContent=text(draft())}});
+  document.addEventListener('input',e=>{if(['gc','pc'].includes(e.target.id))typed[e.target.id]=e.target.value;if(e.target.dataset?.in==='d-r'){const v=Math.round(+e.target.value);D.r=v>=50&&v<=2e5?v:null;if(D.hand)return $('[data-do=handok]').classList.toggle('off',!handQ());const a=$('.ask');if(a&&D.r)a.textContent=text(draft())}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
   $('#veil').onclick=close;$('#left').onclick=()=>view('clues');
   $('#strip').onclick=()=>{const o=open();o?entry(o.u):S.thermo?(D={q:S.thermo.q},sheet(askBody)):view('round')};

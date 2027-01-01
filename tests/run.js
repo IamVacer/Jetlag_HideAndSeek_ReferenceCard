@@ -88,6 +88,13 @@ test('links: what goes in comes out, junk is refused',()=>{
   assert.equal(Game.cleanQ({...q,p:[0,0]}),null);assert.equal(Game.cleanQ({...q,q:'constructor'}),null);assert.equal(Game.cleanQ({...q,u:'<img>'}),null);
   assert.equal(Game.cleanA({u:'ab12cd',s:'done',ta:T0,a:'x'.repeat(99)}),null);
   assert.deepEqual(Game.cleanSetup({areas:['W','bad'],rules:{hide:-4,bus:'x'}},['W']).rules,Game.RULES)});
+test('a whole clue list: survives the trip, and nothing private or broken comes through',()=>{
+  const p=[103.85,1.29],log=[{u:'aaaa1',q:'r-2000',t:T0,p,n:1,m:'gps',s:'done',a:'yes',ta:T0+9,acc:12,hand:1,station:'Bishan',at:[103.9,1.3],x:['bbbb2']},{u:'bbbb2',q:'m-park',t:T0,p,n:1,m:'gps',s:'veto',ta:T0+9,old:1},{u:'cccc3',q:'p-1',t:T0,n:1,m:'gps',s:'open'}];
+  const out=Game.cleanLog(Game.dec(Game.enc(log)));
+  assert.deepEqual(out,[{u:'aaaa1',q:'r-2000',t:T0,p,n:1,m:'gps',s:'done',a:'yes',ta:T0+9},{u:'bbbb2',q:'m-park',t:T0,p,n:1,m:'gps',s:'veto',ta:T0+9,old:1},{u:'cccc3',q:'p-1',t:T0,n:1,m:'gps',s:'open'}]);
+  assert.deepEqual(Game.cleanLog(out),out);
+  const bad=x=>assert.deepEqual(Game.cleanLog([{...log[0],...x}]),[]);bad({p:undefined});bad({a:'closer'});bad({a:undefined});bad({s:'random'});bad({ta:null});bad({q:'nope'});
+  assert.equal(Game.cleanLog([log[0],log[0]]).length,1);assert.deepEqual(Game.cleanLog('x'),[]);assert.deepEqual(Game.cleanLog([null]),[])});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
 test('blocked questions travel with the rules; links from another game are refused',()=>{

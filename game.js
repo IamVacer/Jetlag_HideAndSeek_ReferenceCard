@@ -184,6 +184,14 @@ const Game=(()=>{
     if(!o||!okId(o.u)||!okT(o.ta)||!['done','veto','random'].includes(o.s))return null;
     if(o.s==='done'&&!(okS(o.a,30)))return null;return{u:o.u,s:o.s,ta:o.ta,...(o.s==='done'&&{a:o.a}),...(okS(o.an)&&{an:o.an})};
   }
+  /* a whole clue list, going out or coming in: only fields we know, one entry per question, nothing half answered */
+  function cleanLog(l){
+    if(!Array.isArray(l))return[];const seen=new Set(),out=[];
+    for(const o of l.slice(0,200)){const e=cleanQ(o);if(!e||seen.has(e.u))continue;
+      if(o.s!=='open'){const a=cleanA(o);if(!a||a.s==='random'||(a.s==='done'&&Q[e.q].kind!=='tent'&&![...CATS[Q[e.q].cat].yes,'null'].includes(a.a)))continue;Object.assign(e,a)}
+      delete e.x;delete e.acc;if(o.old)e.old=1;seen.add(e.u);out.push(e)}
+    return out;
+  }
   /* rules from the other phone: starts within 10 minutes of each other are the same round, so its pauses and end game stay */
   const joinRound=(r,t0)=>!t0||r.t0===t0?r:r.t0&&!r.found&&Math.abs(r.t0-t0)<6e5?{...r,t0}:{pauses:[],gone:[],t0};
   const pick=(v,l,d)=>l.includes(v)?v:d,num=(v,a,b,d)=>Number.isFinite(v)&&v>=a&&v<=b?v:d;
@@ -196,6 +204,6 @@ const Game=(()=>{
     const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,1000);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanLog,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
 })();
 if(typeof module!=='undefined')module.exports=Game;
