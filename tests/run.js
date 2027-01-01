@@ -127,4 +127,12 @@ test('4,000 random questions: the true answer matches a second method and never 
 test('coast and borders: the nearest point agrees with a plain search over every segment',()=>{
   const seg=(p,l)=>{const q=Geo.xy(p);let b=1/0;for(const s of l)for(let i=1;i<s.length;i++){const a=Geo.xy(s[i-1]),c=Geo.xy(s[i]),dx=c[0]-a[0],dy=c[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1)));b=Math.min(b,Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy))}return b};
   for(const k of['coast','region','area']){const f=Geo.segments(D.borders[k].map(l=>l.map(Geo.xy)));for(let i=0;i<60;i++){const p=[103.65+rnd()*.35,1.25+rnd()*.2];assert.ok(Math.abs(f(...Geo.xy(p))-seg(p,D.borders[k]))<1e-6)}}});
+test('help: every button it explains still exists, and every page button has an explanation',()=>{
+  const rd=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),help=rd('help.js'),code=rd('track.js'),html=rd('index.html');
+  const acts=new Set([...help.matchAll(/data-do=([a-z]+)\]/g)].map(m=>m[1]));
+  for(const a of acts)assert.ok(new RegExp(`'${a}'|act\\.${a}\\b`).test(code),'help explains a missing button: '+a);
+  for(const m of help.matchAll(/data-layer=([a-z]+)\]/g))assert.ok(html.includes(`data-layer="${m[1]}"`),m[1]);
+  const pages=code.slice(code.indexOf('function cluesPage'),code.indexOf('act.role=v'));
+  const real=new Set([...code.matchAll(/act\.([a-z]+)=/g)].map(m=>m[1])),used=new Set([...pages.matchAll(/[,(]'([a-z]+)'/g)].map(m=>m[1]).filter(x=>real.has(x)));
+  assert.ok(used.size>15);for(const x of used)assert.ok(acts.has(x),'no help for: '+x)});
 console.log(`\n${n} checks passed`);

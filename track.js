@@ -123,7 +123,7 @@ const Track=(()=>{
     const pos=k==='photo'||here();
     h+=`<div class="ask">${esc(text(e))}</div>${btn('Send to the hider','ask','send','main'+(pos&&ok?'':' off'))}${btn('Already asked another way','ask','say',pos&&ok?'':'off')}`;
     if(!pos)h+='<p class="note">Set your position first. The hider gets it with every question.</p>';
-    return h+btn('Banned by a curse','ban',q.id,'link');
+    return h+btn('Banned by a curse','ban',q.id,'link')+btn('What do these buttons do?','help','ask','link');
   }
   act.thermo=q=>{const h=here();if(!h)return toast('Set your position first.');save(s=>s.thermo={q,p:h.ll,t:now()});close();view('map');toast('Thermometer started. Tell the hider you have begun.')};
   act.unthermo=()=>{save(s=>s.thermo=null);close()};
@@ -157,7 +157,7 @@ const Track=(()=>{
       if(e.s==='open'&&S.role!=='hide')h+=btn('Randomized','random',u);
       h+='</div>';
       if(e.s==='open'&&S.role!=='hide')h+=btn('Send the link again','resend',u);
-      return h+btn(e.s==='open'?'Asked by mistake: take it back':'Remove this question','drop',u,'link');
+      return h+btn(e.s==='open'?'Asked by mistake: take it back':'Remove this question','drop',u,'link')+btn('What do these buttons do?','help','ask','link');
     });
   }
   act.entry=entry;
@@ -195,7 +195,7 @@ const Track=(()=>{
     if(q.kind==='tent'){const l=(W.mine(e).list||[]);h+=[...l.map(p=>[p.k,esc(p.n)]),['out','Not within reach']].sort((a,b)=>(b[0]===t.a)-(a[0]===t.a)).map(([a,l])=>mk(a,l)).join('')}
     else h+=[...c.yes].sort((a,b)=>(b===t.a)-(a===t.a)).map(a=>mk(a,Game.WORD[a])).join('');
     if(t.a==='null'||q.kind==='hand'||q.kind==='never')h+=mk('null','Null: none on the map');
-    return h+btn('Play Veto','reply','veto')+btn('Play Randomize','reply','random')+'</div><p class="note">Your position stays on this phone. Only the answer is sent.</p>';
+    return h+btn('Play Veto','reply','veto')+btn('Play Randomize','reply','random')+'</div><p class="note">Your position stays on this phone. Only the answer is sent.</p>'+btn('What do these buttons do?','help','answer','link');
   }
   const GPSLACK=25;
   act.see=()=>{const e=I;close();view('map');map.setView([(e.p2||e.p)[1],(e.p2||e.p)[0]],15);seek.clearLayers();[e.p,e.p2].filter(Boolean).forEach((p,i)=>L.circleMarker([p[1],p[0]],{pane:'stations',radius:10,color:'#fff',weight:3,fillColor:'#e63329',fillOpacity:1}).bindTooltip(e.p2?i?'End':'Start':'Seekers',{permanent:true,direction:'top',className:'lbl sk'}).on('click',()=>sheet(answerBody)).addTo(seek));toast('Tap the red dot to go back to the question.')};
@@ -375,8 +375,9 @@ const Track=(()=>{
     offer(r.waiting);r.addEventListener('updatefound',()=>{const w=r.installing;w.addEventListener('statechange',()=>{if(w.state==='installed')offer(w)})});
   }).catch(()=>{});
 
-  const T={out,shade,toast,world,tapped,stationExtra,zone:()=>S.rules.zone,size:()=>S.rules.size,locked:running,
-    ready(a){app=a;seek=L.layerGroup().addTo(map);world();render();if(S.thermo)navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')GPS.start()}).catch(()=>{});hash()}};
+  const state=()=>({role:S.role,phase:clock().phase,paused:running()&&S.round.pauses.some(p=>p.b==null),open:!!open()});
+  const T={ui:{sheet,close,act,btn,head,state,current:()=>$('#sheet').hidden?null:sheetFn},out,shade,toast,world,tapped,stationExtra,zone:()=>S.rules.zone,size:()=>S.rules.size,locked:running,
+    ready(a){app=a;seek=L.layerGroup().addTo(map);world();render();if(S.thermo)navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')GPS.start()}).catch(()=>{});hash();Help.offer()}};
   render();
   return T;
 })();
