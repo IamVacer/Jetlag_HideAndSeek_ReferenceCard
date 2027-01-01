@@ -40,8 +40,8 @@ async function start(){
   L.tileLayer('https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png',{minZoom:10,maxZoom:18,attribution:'<a href="https://www.onemap.gov.sg/">OneMap</a> &copy; contributors | <a href="https://www.sla.gov.sg/">Singapore Land Authority</a> | <a href="https://data.gov.sg/open-data-licence">data.gov.sg</a> URA, LTA | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
   map.attributionControl.setPrefix(false);
   [['shade',345],['mask',350],['subzones',360],['areas',370],['regions',380],['lines',390],['zones',395],['stations',420]].forEach(([n,z])=>map.createPane(n).style.zIndex=z);
-  const central=areas.features.filter(f=>f.properties.r==='Central').map(f=>f.properties.n);
-  let play=new Set(store.get('areas',central));
+  const all=areas.features.map(f=>f.properties.n);
+  let play=new Set(store.get('border',all));
   const label=(cls)=>({permanent:true,direction:'center',className:'lbl '+cls,interactive:false});
   const poly=(fc,pane,style,cls)=>L.geoJSON(fc,{pane,interactive:false,style,onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.n),label(cls))});
   const layers={
@@ -102,10 +102,10 @@ async function start(){
       d.append(h,w);box.append(d);
     }
   }
-  function save(){store.set('areas',[...play]);Track.world();drawPlay();const y=$('#areas').scrollTop;listAreas();$('#areas').scrollTop=y}
+  function save(){store.set('border',[...play]);Track.world();drawPlay();const y=$('#areas').scrollTop;listAreas();$('#areas').scrollTop=y}
   $('#btn-areas').onclick=()=>{if(Track.locked())return Track.toast('The border is locked while a round runs.');hide();listAreas();$('#areas').hidden=!$('#areas').hidden};
   $('#areas .x').onclick=()=>$('#areas').hidden=true;
-  $('#reset-areas').onclick=()=>{play=new Set(central);save();home()};
+  $('#reset-areas').onclick=()=>{play=new Set(all);save();home()};
   const home=()=>{const s=stations.filter(s=>play.has(s.a));map.fitBounds(s.length?L.latLngBounds(s.map(s=>[s.ll[1],s.ll[0]])):L.geoJSON(areas).getBounds(),{paddingTopLeft:[16,64],paddingBottomRight:[16,40]})};
   $('#btn-home').onclick=home;
   const me=L.layerGroup().addTo(map);let first=false;
@@ -117,7 +117,7 @@ async function start(){
     L.circleMarker(ll,{pane:'stations',radius:9,interactive:false,color:'#fff',weight:3,fillColor:'#005ec4',fillOpacity:1}).addTo(me);
     if(first){first=false;map.setView(ll,15)}
   });
-  Track.ready({data:{regions,areas,subzones,stations,places,borders},play:()=>play,setPlay(l){play=new Set(l);store.set('areas',[...play]);Track.world();drawPlay();home()},redraw:drawPlay,hide,areaNames:areas.features.map(f=>f.properties.n)});
+  Track.ready({data:{regions,areas,subzones,stations,places,borders},play:()=>play,setPlay(l){play=new Set(l);store.set('border',[...play]);Track.world();drawPlay();home()},redraw:drawPlay,hide,areaNames:areas.features.map(f=>f.properties.n)});
   view(store.get('view','map'));home();
   Object.values(layers).forEach(l=>l.addTo(map));drawPlay();$$('[data-layer]').forEach(b=>b.apply());map.on('zoomend',labels);labels();
 }

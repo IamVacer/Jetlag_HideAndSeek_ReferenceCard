@@ -89,21 +89,26 @@ test('links: what goes in comes out, junk is refused',()=>{
   assert.deepEqual(Game.cleanSetup({areas:['W','bad'],rules:{hide:-4,bus:'x'}},['W']).rules,Game.RULES)});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
+test('blocked questions travel with the rules; links from another game are refused',()=>{
+  assert.deepEqual(Game.cleanRules({off:['m-park','nope','m-park']}).off,['m-park']);assert.deepEqual(Game.cleanRules({}).off,[]);
+  assert.equal(Game.linkFits('Otter',Game.tag(' otter ')),'ok');assert.equal(Game.linkFits('otter',Game.tag('heron')),'other');assert.equal(Game.linkFits('otter',undefined),'other');
+  assert.equal(Game.linkFits('',Game.tag('otter')),'need');assert.equal(Game.linkFits('',undefined),'ok')});
+
 /* 3. The real map: play thousands of random questions with a hider who really stands somewhere.
    Answers come from a second, plain method (great-circle distance, straight search). The hider's station must never drop out. */
 const D=Object.fromEntries(['regions','areas','subzones','stations','places','borders'].map(k=>[k,load(k)]));
-const central=new Set(D.areas.features.filter(f=>f.properties.r==='Central').map(f=>f.properties.n)),C=Game.World(D,central);
+const central=new Set(D.areas.features.filter(f=>f.properties.r==='Central').map(f=>f.properties.n)),whole=new Set(D.areas.features.map(f=>f.properties.n)),C=Game.World(D,whole);
 const hav=(a,b)=>{const r=Math.PI/180,h=Math.sin((b[1]-a[1])*r/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin((b[0]-a[0])*r/2)**2;return 2*6371008*Math.asin(Math.sqrt(h))};
 const inP=(p,f)=>Geo.polys(f.geometry).some(q=>q.reduce((c,r)=>{let k=c;for(let i=0,j=r.length-1;i<r.length;j=i++){const[a,b]=r[i],[d,e]=r[j];if((b>p[1])!==(e>p[1])&&p[0]<(d-a)*(p[1]-b)/(e-b)+a)k=!k}return k},false));
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const near=(p,l)=>l.reduce((b,x)=>{const d=hav(p,x.ll);return d<b[1]?[x,d]:b},[null,1/0]);
-test('87 stations in the Central Region',()=>assert.equal(C.stations.length,87));
+test('187 stations on the whole island, 87 in the Central Region, 9 airports',()=>{assert.equal(C.stations.length,187);assert.equal(Game.World(D,central).stations.length,87);assert.equal(C.lists.airport.length,9)});
 test('distances agree with the great-circle formula to 0.05%',()=>{for(let i=0;i<300;i++){const a=[103.7+rnd()*.3,1.24+rnd()*.2],b=[103.7+rnd()*.3,1.24+rnd()*.2];assert.ok(Math.abs(Geo.dist(a,b)/hav(a,b)-1)<.0005)}});
 test('4,000 random questions: the true answer matches a second method and never drops the hider\'s station',()=>{
   const small=Object.values(Game.Q).filter(q=>['place','near','div','thermo','radar','tent','line','name'].includes(q.kind)&&q.id!=='r-x');let close=0,cut=0,done=0,byKind={};
   for(let i=0;i<4000;i++){
-    const s=C.stations[Math.floor(rnd()*87)],an=rnd()*2*Math.PI,rr=490*Math.sqrt(rnd()),h=[s.ll[0]+rr*Math.cos(an)/111164.2,s.ll[1]+rr*Math.sin(an)/111195.1];
-    const t=C.stations[Math.floor(rnd()*87)].ll,p=[t[0]+(rnd()-.5)*.02,t[1]+(rnd()-.5)*.02],p2=[p[0]+(rnd()-.5)*.05,p[1]+(rnd()-.5)*.05];
+    const s=C.stations[Math.floor(rnd()*187)],an=rnd()*2*Math.PI,rr=490*Math.sqrt(rnd()),h=[s.ll[0]+rr*Math.cos(an)/111164.2,s.ll[1]+rr*Math.sin(an)/111195.1];
+    const t=C.stations[Math.floor(rnd()*187)].ll,p=[t[0]+(rnd()-.5)*.02,t[1]+(rnd()-.5)*.02],p2=[p[0]+(rnd()-.5)*.05,p[1]+(rnd()-.5)*.05];
     const q=small[i%small.length],e=ent(q.id,'',{p,p2,line:Object.keys(Game.LINES)[i%6],st:near(p,C.lists.rail)[0].n}),r=C.truth(e,h,s);
     if(r.a==='null'){assert.ok(!C.lists[q.x]?.length||q.kind==='tent');continue}if(r.need)continue;
     let a;const l=C.lists[q.x];
@@ -116,7 +121,7 @@ test('4,000 random questions: the true answer matches a second method and never 
     if(q.kind==='line')a=s.c.some(c=>c.startsWith(e.line))||(e.line==='CG'&&s.n==='Tanah Merah')?'yes':'no';
     if(q.kind==='name')a=s.n.length===e.st.length?'yes':'no';
     done++;if(a!==r.a){assert.ok(r.by<45,`${q.id}: ${a} against ${r.a}, ${r.by} m from the line`);close++}
-    e.a=r.a;const rest=C.left([e],R);assert.ok(rest.includes(s),`${q.id} dropped ${s.n}`);cut+=87-rest.length;byKind[q.kind]=(byKind[q.kind]||0)+87-rest.length;
+    e.a=r.a;const rest=C.left([e],R);assert.ok(rest.includes(s),`${q.id} dropped ${s.n}`);cut+=187-rest.length;byKind[q.kind]=(byKind[q.kind]||0)+187-rest.length;
   }
   assert.ok(close/done<.02,'too many disagreements: '+close);console.log(`    ${done} answered, ${close} within 45 m of a dividing line, ${(cut/done).toFixed(1)} stations dropped per answer`,JSON.stringify(byKind))});
 test('coast and borders: the nearest point agrees with a plain search over every segment',()=>{

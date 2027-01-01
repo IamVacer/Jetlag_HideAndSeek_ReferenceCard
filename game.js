@@ -7,7 +7,7 @@ const Game=(()=>{
   const CATS={matching:{n:'Matching',c:'--matching',draw:[3,1],yes:['yes','no']},measuring:{n:'Measuring',c:'--measuring',draw:[3,1],yes:['closer','further']},
     thermometer:{n:'Thermometer',c:'--thermometer',draw:[2,1],yes:['hotter','colder']},radar:{n:'Radar',c:'--radar',draw:[2,1],yes:['yes','no']},
     tentacles:{n:'Tentacles',c:'--tentacles',draw:[4,2],yes:[]},photos:{n:'Photos',c:'--photos',draw:[1,1],yes:['sent','cannot']}};
-  const PLACE={airport:'commercial airport',mountain:'mountain',park:'park',amusement:'amusement park',zoo:'zoo',aquarium:'aquarium',golf:'golf course',museum:'museum',movie:'cinema',hospital:'hospital',library:'library',consulate:'foreign consulate',rail:'MRT or LRT station'};
+  const PLACE={airport:'airport',mountain:'mountain',park:'park',amusement:'amusement park',zoo:'zoo',aquarium:'aquarium',golf:'golf course',museum:'museum',movie:'cinema',hospital:'hospital',library:'library',consulate:'foreign consulate',rail:'MRT or LRT station'};
   const POI=['amusement','zoo','aquarium','golf','museum','movie','hospital','library','consulate'];
   const EDGE={region:'region border',area:'planning area border',coast:'coastline'};
   const NONE={'m-street':'street or path','m-landmass':'landmass','s-sea':'sea level','s-water':'body of water','s-hst':'high speed train line','s-intl':'international border'};
@@ -25,7 +25,7 @@ const Game=(()=>{
   const HUB={CG:'Tanah Merah',SE:'Sengkang',SW:'Sengkang',PE:'Punggol',PW:'Punggol'};
   const onLine=(s,l)=>HUB[l]===s.n||s.c.some(c=>c.startsWith(l)&&/\d/.test(c));
 
-  const RULES={size:'small',hide:30,ans:5,photo:10,zone:500,loc:'gps',bus:'nobody'}; // rulebook, small game
+  const RULES={size:'small',hide:30,ans:5,photo:10,zone:500,loc:'gps',bus:'nobody',off:[]}; // rulebook, small game
   const base=size=>({...RULES,size,hide:size==='medium'?60:30});
   const km=m=>m>=1000?(m/1000).toFixed(m<10000&&m%1000?m%100?2:1:0).replace(/(\.\d)0$/,'$1')+' km':Math.round(m)+' m';
 
@@ -185,12 +185,15 @@ const Game=(()=>{
     if(o.s==='done'&&!(okS(o.a,30)))return null;return{u:o.u,s:o.s,ta:o.ta,...(o.s==='done'&&{a:o.a}),...(okS(o.an)&&{an:o.an})};
   }
   const pick=(v,l,d)=>l.includes(v)?v:d,num=(v,a,b,d)=>Number.isFinite(v)&&v>=a&&v<=b?v:d;
-  function cleanRules(r={}){const d=base(r.size==='medium'?'medium':'small');return{size:d.size,hide:num(r.hide,1,240,d.hide),ans:num(r.ans,1,60,d.ans),photo:num(r.photo,1,60,d.photo),zone:num(r.zone,100,2000,d.zone),loc:pick(r.loc,['gps','station'],d.loc),bus:pick(r.bus,['nobody','hiders','seekers','both'],d.bus)}}
+  function cleanRules(r={}){const d=base(r.size==='medium'?'medium':'small');return{size:d.size,hide:num(r.hide,1,240,d.hide),ans:num(r.ans,1,60,d.ans),photo:num(r.photo,1,60,d.photo),zone:num(r.zone,100,2000,d.zone),loc:pick(r.loc,['gps','station'],d.loc),bus:pick(r.bus,['nobody','hiders','seekers','both'],d.bus),off:Array.isArray(r.off)?[...new Set(r.off.filter(q=>Object.hasOwn(Q,q)))]:[]}}
+  /* game code: links carry only this fingerprint, and a phone with a code takes no other game's links */
+  const tag=s=>{let h=2166136261;for(const c of String(s).trim().toLowerCase())h=Math.imul(h^c.codePointAt(0),16777619);return(h>>>0).toString(36)};
+  const linkFits=(game,g)=>game?g===tag(game)?'ok':'other':g?'need':'ok';
   function cleanSetup(o,names){
     if(!o||!Array.isArray(o.areas))return null;const areas=o.areas.filter(n=>names.includes(n));if(!areas.length)return null;
     const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,200);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanSetup,cleanRules,onLine,key,over};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanSetup,cleanRules,onLine,key,over,tag,linkFits};
 })();
 if(typeof module!=='undefined')module.exports=Game;

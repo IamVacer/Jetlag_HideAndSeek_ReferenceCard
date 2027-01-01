@@ -68,6 +68,7 @@ html{scroll-behavior:auto}
 .photo-card .tag{align-self:flex-start;background:var(--ink);color:#fff;border-radius:4px;padding:4px 7px;font:800 11px/1 'Archivo',sans-serif}
 .tile.asked{background:color-mix(in srgb,var(--cat-color) 48%,#8d9096)}
 .tile.wait,.photo-card.wait{outline:3px solid var(--red);outline-offset:1px}
+.secret{-webkit-text-security:disc}
 .tile.ban{background:#8d9096;text-decoration:line-through}.photo-card.ban,.photo-card.asked{opacity:.72}
 #veil{position:fixed;inset:0;z-index:900;background:rgba(20,20,24,.5)}
 .sheet{position:fixed;z-index:950;left:0;right:0;bottom:0;max-width:560px;max-height:88vh;max-height:88dvh;margin:auto;overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:16px 16px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));font-size:16px;outline:0}
