@@ -75,6 +75,7 @@ const Track=(()=>{
   const tapped=p=>{if(!tap)return false;const f=tap;tap=null;f(p);return true};
 
   /* ---------- asking (seekers) ---------- */
+  const COAST='<p class="note">Book rule: water that is less than 2 km wide on its way to the sea is not a coastline. The app counts every shore, the Johor Strait included, so agree this first.</p>';
   const qname=q=>`${CATS[Q[q].cat].n}: ${NAMES[q]}`;
   let D=null; // the question being prepared
   function tile(q){
@@ -115,6 +116,7 @@ const Track=(()=>{
       h+=`<label class="f">Your nearest ${PLACE[q.x]} ${sel('d-near',l.map(p=>[p.k,`${p.n}, ${km(p.d)}`]),m.it.k)}</label><p class="note">Check it against your map app. Wrong list? ${btn('Edit the places','places',q.x,'link')}</p>`}
     if(k==='near'&&m.it)h+=`<p>Your nearest: <b>${esc(m.name)}</b>, ${km(m.d)}. ${PLACE[q.x]&&q.x!=='rail'?btn('Edit the places','places',q.x,'link'):''}</p>`;
     if(k==='edge'&&m.d!=null)h+=`<p>You are <b>${km(m.d)}</b> from the nearest ${q.x==='intl'?'international border (Malaysia or Indonesia)':q.x==='coast'?'coastline':q.x==='area'?'planning area border':'region border'}.</p>`;
+    if(q.x==='coast')h+=COAST;
     if(k==='div'&&m.name)h+=`<p>You are in <b>${esc(m.name)}</b>.</p>`;if(m.lost)h+='<p class="warn">You are not inside any area on this map.</p>';
     if(k==='tent'&&m.list)h+=`<p>${m.list.length} within 2 km: ${esc(m.list.map(p=>p.n).join(', '))}. ${btn('Edit the places','places',q.x,'link')}</p>`;
     if(m.none)h+=`<p class="warn">${k==='tent'?'None within 2 km of you':'None inside the game border'}, so the answer will be null. It still counts as asked and the hider still draws.</p>`;
@@ -193,6 +195,7 @@ const Track=(()=>{
     if(e.n>1)h+=`<p class="note">Asked ${e.n} times now, so you draw ${e.n} times.</p>`;
     const done=S.log.find(x=>x.u===e.u&&x.s!=='open');if(done)h+=`<p class="warn">You already answered: ${esc(Game.said(done,W))}. Answering again replaces it.</p>`;
     const t=W.truth(e,h0?.ll,st),kinds=['line','name'].includes(q.kind);
+    if(q.x==='coast')h+=COAST;
     if(byStation||kinds)h+=`<div class="where"><b>Your station</b><span>${st?esc(st.n):'Not chosen yet'}</span><div class="row">${btn(st?'Change it':'Choose it','station')}</div></div>`;
     if(!byStation&&!kinds&&!['hand','photo','never'].includes(q.kind)){h+=whereBox();if(st&&h0&&Geo.dist(h0.ll,st.ll)>S.rules.zone+GPSLACK)h+=`<p class="warn">You are ${km(Geo.dist(h0.ll,st.ll))} from ${esc(st.n)}, outside your hiding zone.</p>`}
     if(t.a){h+=`<p class="big">${esc(t.name||Game.WORD[t.a])}</p>${t.note?`<p>${esc(t.note)}</p>`:''}`;if(t.by<Math.max(GPSLACK,h0?.acc||0)&&!byStation)h+=`<p class="warn">Close call: only ${km(t.by)} from the dividing line, and GPS can be off by that much. Check it in your map app.</p>`}
