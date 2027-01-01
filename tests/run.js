@@ -35,7 +35,7 @@ test('matching museum, seekers near M2: the dividing line is again x=0',()=>{
   assert.equal(left(ent('m-museum','yes',{p:ll(1,0)})),'B,C,Long Name');assert.equal(left(ent('m-museum','no',{p:ll(1,0)})),'A,B');
   assert.equal(truth('m-museum',[1,0],[-1,2]),'no')});
 test('a museum outside the border does not exist; no zoo at all gives a null answer',()=>{
-  assert.equal(W.lists.museum.length,2);assert.equal(truth('m-zoo',[0,0],[1,1]),'null');assert.equal(truth('s-intl',[0,0],[1,1]),'null');
+  assert.equal(W.lists.museum.length,2);assert.equal(truth('m-zoo',[0,0],[1,1]),'null');assert.equal(truth('s-hst',[0,0],[1,1]),'null');assert.equal(W.truth({q:'s-intl'}).need,'you');
   assert.equal(left(ent('m-zoo','null',{p:ll(0,0)})),all)});
 test('measuring museum, seekers 1 km from M2: closer means within 1 km of either museum',()=>{
   assert.equal(left(ent('s-museum','closer',{p:ll(1,0)})),'A,C'); // A and C are 1 km from a museum, zones reach in; B is 1.7 km away
@@ -93,6 +93,11 @@ test('blocked questions travel with the rules; links from another game are refus
   assert.deepEqual(Game.cleanRules({off:['m-park','nope','m-park']}).off,['m-park']);assert.deepEqual(Game.cleanRules({}).off,[]);
   assert.equal(Game.linkFits('Otter',Game.tag(' otter ')),'ok');assert.equal(Game.linkFits('otter',Game.tag('heron')),'other');assert.equal(Game.linkFits('otter',undefined),'other');
   assert.equal(Game.linkFits('',Game.tag('otter')),'need');assert.equal(Game.linkFits('',undefined),'ok')});
+
+test('joining a round: a new start is a new round, a near one keeps pauses and end game',()=>{
+  const r={t0:T0,pauses:[{a:T0+1,b:T0+2}],gone:['A'],end:T0+9};
+  assert.deepEqual(Game.joinRound(r,T0+5000),{...r,t0:T0+5000});assert.deepEqual(Game.joinRound(r,T0+5*36e5),{pauses:[],gone:[],t0:T0+5*36e5});
+  assert.equal(Game.joinRound(r,null),r);assert.equal(Game.joinRound(r,T0),r)});
 
 /* 3. The real map: play thousands of random questions with a hider who really stands somewhere.
    Answers come from a second, plain method (great-circle distance, straight search). The hider's station must never drop out. */

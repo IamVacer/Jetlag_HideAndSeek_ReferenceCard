@@ -14,7 +14,7 @@ const Game=(()=>{
   const Q={},ORDER={};
   const add=(cat,list)=>{ORDER[cat]=list.map(([id,kind,x,medium])=>{Q[id]={id,cat,kind,x,medium:!!medium};return id})};
   add('matching',[['m-airport','place','airport'],['m-line','line'],['m-name','name'],['m-street','hand'],['m-div1','div',0],['m-div2','div',1],['m-div3','div',2],['m-mountain','place','mountain'],['m-landmass','hand'],['m-park','place','park'],...POI.map(p=>['m-'+p,'place',p])]);
-  add('measuring',[['s-airport','near','airport'],['s-hst','never'],['s-rail','near','rail'],['s-intl','never'],['s-b1','edge','region'],['s-b2','edge','area'],['s-sea','hand'],['s-water','hand'],['s-coast','edge','coast'],['s-mountain','near','mountain'],['s-park','near','park'],...POI.map(p=>['s-'+p,'near',p])]);
+  add('measuring',[['s-airport','near','airport'],['s-hst','never'],['s-rail','near','rail'],['s-intl','hand'],['s-b1','edge','region'],['s-b2','edge','area'],['s-sea','hand'],['s-water','hand'],['s-coast','edge','coast'],['s-mountain','near','mountain'],['s-park','near','park'],...POI.map(p=>['s-'+p,'near',p])]);
   add('thermometer',[['t-1','thermo',1000],['t-5','thermo',5000],['t-15','thermo',15000,1]]);
   add('radar',[...[500,1000,2000,5000,10000,15000,40000,80000,160000].map(r=>['r-'+r,'radar',r]),['r-x','radar',null]]);
   add('tentacles',['museum','library','movie','hospital'].map(p=>['k-'+p,'tent',p,1]));
@@ -184,6 +184,8 @@ const Game=(()=>{
     if(!o||!okId(o.u)||!okT(o.ta)||!['done','veto','random'].includes(o.s))return null;
     if(o.s==='done'&&!(okS(o.a,30)))return null;return{u:o.u,s:o.s,ta:o.ta,...(o.s==='done'&&{a:o.a}),...(okS(o.an)&&{an:o.an})};
   }
+  /* rules from the other phone: starts within 10 minutes of each other are the same round, so its pauses and end game stay */
+  const joinRound=(r,t0)=>!t0||r.t0===t0?r:r.t0&&!r.found&&Math.abs(r.t0-t0)<6e5?{...r,t0}:{pauses:[],gone:[],t0};
   const pick=(v,l,d)=>l.includes(v)?v:d,num=(v,a,b,d)=>Number.isFinite(v)&&v>=a&&v<=b?v:d;
   function cleanRules(r={}){const d=base(r.size==='medium'?'medium':'small');return{size:d.size,hide:num(r.hide,1,240,d.hide),ans:num(r.ans,1,60,d.ans),photo:num(r.photo,1,60,d.photo),zone:num(r.zone,100,2000,d.zone),loc:pick(r.loc,['gps','station'],d.loc),bus:pick(r.bus,['nobody','hiders','seekers','both'],d.bus),off:Array.isArray(r.off)?[...new Set(r.off.filter(q=>Object.hasOwn(Q,q)))]:[]}}
   /* game code: links carry only this fingerprint, and a phone with a code takes no other game's links */
@@ -191,9 +193,9 @@ const Game=(()=>{
   const linkFits=(game,g)=>game?g===tag(game)?'ok':'other':g?'need':'ok';
   function cleanSetup(o,names){
     if(!o||!Array.isArray(o.areas))return null;const areas=o.areas.filter(n=>names.includes(n));if(!areas.length)return null;
-    const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,200);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
+    const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,1000);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanSetup,cleanRules,onLine,key,over,tag,linkFits};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
 })();
 if(typeof module!=='undefined')module.exports=Game;

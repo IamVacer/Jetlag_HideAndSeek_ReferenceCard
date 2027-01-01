@@ -26,7 +26,7 @@ const Track=(()=>{
 
   /* ---------- codes: one game code shared by both phones, one player code for this phone's owner ---------- */
   const code=()=>({game:'',player:'',...store.get('code',{})});
-  let editing=false,pending=null;
+  let editing=false,pending=null,typed={}; // typed: codes not saved yet
   function unlock(why,then){
     if(!code().player)return then();
     pending=then;
@@ -66,9 +66,9 @@ const Track=(()=>{
   const act={};
   act.unlocked=()=>{if($('#upc').value.trim()!==code().player)return toast('That is not the player code for this phone.');const f=pending;pending=null;close();f?.()};
   act.forgot=()=>sheet(()=>head('Remove the codes?')+`<p>This removes both codes from this phone. Your game stays. Set them again under Round.</p>${btn('Remove the codes','uncode','','main')}${btn('Keep them','close')}`);
-  act.uncode=()=>{pending=null;editing=false;store.set('code',{});close();render();toast('Codes removed from this phone.')};
+  act.uncode=()=>{pending=null;typed={};editing=false;store.set('code',{});close();render();toast('Codes removed from this phone.')};
   act.codes=()=>unlock('Enter it to change the codes.',()=>{editing=true;render()});
-  act.savecodes=()=>{const game=$('#gc').value.trim(),player=$('#pc').value.trim();if(!game||!player)return toast('Fill in both codes.');document.activeElement?.blur();editing=false;store.set('code',{game,player});render();toast('Codes saved on this phone.')};
+  act.savecodes=()=>{const game=$('#gc').value.trim(),player=$('#pc').value.trim();if(!game||!player)return toast('Fill in both codes.');document.activeElement?.blur();editing=false;typed={};store.set('code',{game,player});render();toast('Codes saved on this phone.')};
   act.gps=()=>{spot=null;GPS.start();if(GPS.fix&&now()-GPS.fix.t>45e3)GPS.fix=null;again()};
   act.pick=()=>{const f=sheetFn;wait('Tap your position on the map',p=>{spot={ll:p,acc:0,t:now()};sheet(f)})};
   function wait(msg,f){close();view('map');app?.hide();tap=f;toast(msg)}
@@ -200,7 +200,7 @@ const Track=(()=>{
   const GPSLACK=25;
   act.see=()=>{const e=I;close();view('map');map.setView([(e.p2||e.p)[1],(e.p2||e.p)[0]],15);seek.clearLayers();[e.p,e.p2].filter(Boolean).forEach((p,i)=>L.circleMarker([p[1],p[0]],{pane:'stations',radius:10,color:'#fff',weight:3,fillColor:'#e63329',fillOpacity:1}).bindTooltip(e.p2?i?'End':'Start':'Seekers',{permanent:true,direction:'top',className:'lbl sk'}).on('click',()=>sheet(answerBody)).addTo(seek));toast('Tap the red dot to go back to the question.')};
   act.reply=a=>{
-    const e=I,s=a==='veto'||a==='random'?a:'done',ta=now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
+    const e=I,s=a==='veto'||a==='random'?a:'done',ta=S.log.find(x=>x.u===e.u)?.ta??now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
     save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
     const done={...e,...ans};close();share(`${name(e)}. ${s==='veto'?'I play Veto.':s==='random'?'I play Randomize: ask another.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
     if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${esc(Game.reward(done,S.rules,S.round.pauses,S.chalice))}</p>${btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
@@ -212,7 +212,7 @@ const Track=(()=>{
 
   /* ---------- links coming in ---------- */
   function take(raw){
-    const m=/[#?&]?([qas])=([\w-]{8,8000})/.exec(String(raw).slice(String(raw).lastIndexOf('#')));let o=null;if(m)try{o=Game.dec(m[2])}catch{}
+    const m=/[#?&]?([qas])=([\w-]{8,60000})/.exec(String(raw).slice(String(raw).lastIndexOf('#')));let o=null;if(m)try{o=Game.dec(m[2])}catch{}
     if(!o)return toast('That is not a link from this game.');
     const fit=Game.linkFits(code().game,o.g);
     if(fit!=='ok')return sheet(()=>head(fit==='need'?'Enter the game code first':'Not from this game')+`<p>${fit==='need'?'This link is from a game with a game code. Enter the same code under Round, then open the link again.':'This link does not carry your game code. Check both phones have the same one under Round, then send it again.'}</p>${btn('Open Round','view','round','main')}${btn('Close','close')}`);
@@ -227,7 +227,7 @@ const Track=(()=>{
       close();save(s=>Object.assign(s.log.find(x=>x.u===a.u),{s:a.s,ta:a.ta},a.a?{a:a.a}:{},a.an?{an:a.an}:{}));view('map');return after(a.u)}
     const s=Game.cleanSetup(o,app.areaNames);if(!s)return toast('That rules link is damaged. Ask for it again.');
     sheet(()=>head('Rules from the other phone')+`<ul class="plain">${ruleLines(s.rules).map(l=>`<li>${l}</li>`).join('')}<li>Border: ${s.areas.length} planning areas</li>${s.t0?`<li>Round started at ${at(s.t0)}</li>`:''}</ul>${btn('Use these rules','usethem','','main')}${btn('Keep mine','close')}`);
-    act.usethem=()=>{close();save(x=>{x.rules=s.rules;x.edits=s.edits;if(s.t0&&x.round.t0!==s.t0)x.round={pauses:[],gone:[],t0:s.t0}});store.set('size',s.rules.size);app.setPlay(s.areas);toast('Both phones now use the same rules.')};
+    act.usethem=()=>{close();save(x=>{x.rules=s.rules;x.edits=s.edits;x.round=Game.joinRound(x.round,s.t0);if(s.t0){const n=x.log.length;x.log=x.log.filter(e=>e.t>=s.t0);if(x.log.length<n)x.bans=[];if(x.thermo?.t<s.t0)x.thermo=null}});store.set('size',s.rules.size);app.setPlay(s.areas);toast('Both phones now use the same rules.')};
   }
   function hash(){if(!app||!/^#[qas]=/.test(location.hash))return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);take(h)}
   addEventListener('hashchange',hash);
@@ -256,7 +256,7 @@ const Track=(()=>{
     const k=code();
     let h=`<section class="category"><div class="cat-title">Codes</div>`;
     h+=!editing&&k.game?`<p>Game code: <b>${esc(k.game)}</b>. Your player code is set: switching sides asks for it.</p>${btn('Change the codes','codes')}`
-      :`<label class="f">Game code, the same on both phones <input id="gc" maxlength="20" autocomplete="off" autocapitalize="off" value="${esc(k.game)}"></label><label class="f">Your player code, only you know it <input id="pc" class="secret" maxlength="20" autocomplete="off" autocapitalize="off" value="${esc(k.player)}"></label>${btn('Save the codes','savecodes','','main')}`;
+      :`<label class="f">Game code, the same on both phones <input id="gc" maxlength="20" autocomplete="off" autocapitalize="off" value="${esc(typed.gc??k.game)}"></label><label class="f">Your player code, only you know it <input id="pc" class="secret" maxlength="20" autocomplete="off" autocapitalize="off" value="${esc(typed.pc??k.player)}"></label>${btn('Save the codes','savecodes','','main')}`;
     h+=`</section><section class="category"><div class="cat-title">This phone is</div>${seg('role',[['seek','Seeking'],['hide','Hiding']],S.role)}`;
     if(S.role==='hide')h+=`<p>Your station: <b>${esc(S.station||'not chosen')}</b></p>${btn(S.station?'Change it':'Choose it','station')}`;
     h+=`</section><section class="category"><div class="cat-title">${{setup:'Round clock',hiding:'Hiding period',seeking:'Hidden for',end:'End game',found:'Found'}[c.phase]}</div><p class="big" data-tick="clock"></p>`;
@@ -265,7 +265,7 @@ const Track=(()=>{
       const p=S.round.pauses.find(p=>p.b==null);
       h+=`<p class="note" data-tick="why"></p><div class="row wrap">${p?btn(p.why==='move'?'The move is over':'Carry on','resume','','main'):btn('Pause','pause')}${c.phase==='hiding'?btn('Started 1 min earlier','shift','-1')+btn('Started 1 min later','shift','1'):''}${c.phase==='seeking'&&!p?btn('End game has begun','endgame')+btn('Hider plays Move','move'):''}${c.phase==='end'&&!p?btn('Not the end game yet','endgame'):''}</div>${c.phase!=='hiding'?btn('Found the hider','found','','main'):btn('Cancel this round','cancel','','link')}`;
     }
-    if(run)h+='<p class="note">Pause, Move and end game do not travel by link: tap them on both phones.</p>';
+    if(run)h+='<p class="note">Pause, Move, end game and Found do not travel by link: tap them on both phones.</p>';
     h+=`<div class="row"><label class="f check"><input type="checkbox" data-ch="chalice" ${S.chalice?'checked':''}> Overflowing Chalice: one extra card on every draw</label></div></section>`;
     if(S.runs.length){const best=S.runs.reduce((a,b)=>b.run+b.bonus*6e4>a.run+a.bonus*6e4?b:a);h+=`<section class="category"><div class="cat-title">Runs</div><ol class="log">${S.runs.map((x,i)=>`<li><button data-do="run" data-x="${i}"><span>${esc(x.n)}<small>${hms(x.run)} hidden, ${x.bonus} min in cards</small></span><b class="${x===best?'done':''}">${hms(x.run+x.bonus*6e4)}</b></button></li>`).join('')}</ol><p class="note">The longest single run wins. Runs are never added up.</p></section>`}
     h+=`<section class="category"><div class="cat-title">House rules</div>${run?'<p class="note">Locked while a round runs.</p>':''}${seg('size',[['small','Small'],['medium','Medium']],r.size,lock)}`;
@@ -280,7 +280,7 @@ const Track=(()=>{
     return h;
   }
   act.role=v=>{if(v!==S.role)unlock(`Enter it to switch this phone to ${v==='hide'?'hiding':'seeking'}.`,()=>save(s=>s.role=v))};
-  act.start=()=>{save(s=>s.round={t0:now(),pauses:[],gone:[]});toast('The hiding period has started.')};
+  act.start=()=>{const n=S.log.length;save(s=>Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{t0:now(),pauses:[],gone:[]}}));toast('The hiding period has started.'+(n?' Earlier questions are cleared; Undo is under Clues.':''))};
   act.shift=m=>save(s=>s.round.t0+=+m*6e4);
   act.pause=()=>save(s=>s.round.pauses.push({a:now(),b:null}));
   act.resume=()=>save(s=>s.round.pauses.forEach(p=>p.b??=now()));
@@ -363,7 +363,7 @@ const Track=(()=>{
     block:(v,t)=>rule(s=>s.rules.off=t.checked?[...s.rules.off,t.dataset.k]:s.rules.off.filter(q=>q!==t.dataset.k)),
     rule:(v,t)=>rule(s=>s.rules[t.dataset.k]=+v),tick:(v,t)=>{const{c,k}=t.dataset;save(s=>{const l=new Set(s.edits.off[c]||[]);t.checked?l.delete(k):l.add(k);s.edits.off[c]=[...l]},false);world();render()}};
   document.addEventListener('change',e=>{const k=e.target.dataset?.ch;if(k){CH[k]?.(e.target.value,e.target);if(!['tick','mv'].includes(k))again()}});
-  document.addEventListener('input',e=>{if(e.target.dataset?.in==='d-r'){const v=Math.round(+e.target.value);D.r=v>=50&&v<=2e5?v:null;const a=$('.ask');if(a&&D.r)a.textContent=text(draft())}});
+  document.addEventListener('input',e=>{if(['gc','pc'].includes(e.target.id))typed[e.target.id]=e.target.value;if(e.target.dataset?.in==='d-r'){const v=Math.round(+e.target.value);D.r=v>=50&&v<=2e5?v:null;const a=$('.ask');if(a&&D.r)a.textContent=text(draft())}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
   $('#veil').onclick=close;$('#left').onclick=()=>view('clues');
   $('#strip').onclick=()=>{const o=open();o?entry(o.u):S.thermo?(D={q:S.thermo.q},sheet(askBody)):view('round')};
