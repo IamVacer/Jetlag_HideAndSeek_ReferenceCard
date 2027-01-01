@@ -264,12 +264,12 @@ const Track=(()=>{
   function takeList(o){
     if(!W)return toast('The map is still loading. Try again in a moment.');
     const l=Game.cleanLog(o.log);if(!l.length)return toast('That clue list is damaged. Ask for it again.');
-    const bad=o.log.length-l.length,gone=Array.isArray(o.gone)?W.stations.map(s=>s.n).filter(n=>o.gone.includes(n)):[],bans=Array.isArray(o.bans)?[...new Set(o.bans.filter(q=>Object.hasOwn(Q,q)))]:[];
+    const bad=o.log.length-l.length,both=(a,b,ok)=>[...new Set([...a,...(Array.isArray(b)?b:[]).filter(ok)])],gone=both(S.round.gone,o.gone,n=>W.stations.some(s=>s.n===n)),bans=()=>both(S.bans,o.bans,q=>Object.hasOwn(Q,q)); // bans and old stations of both phones are kept
     /* the hider's list never holds the question still waiting here, so that one stays */
     const wait=()=>S.role==='seek'&&!l.some(e=>e.s==='open')?S.log.filter(e=>e.s==='open'&&!l.some(x=>x.u===e.u)):[];
     const line=(log,g)=>`${log.length} asked, ${W.left(log.filter(e=>!e.old),S.rules,g).length} stations left`;
     sheet(()=>head('Clues from the other phone')+`<ul class="plain"><li>Theirs: <b>${line(l,gone)}</b>${o.t>0?`, sent at ${at(o.t)}`:''}</li><li>Yours now: <b>${line(S.log,S.round.gone)}</b></li></ul>${o.t<S.round.t0-6e5?'<p class="warn">This list is from before this round started.</p>':''}${bad?`<p class="warn">${bad} of their questions could not be read and will be missing.</p>`:''}${wait().length?'<p class="note">Your waiting question stays.</p>':''}<p>Their list replaces yours. Undo is under Clues.</p>${btn('Use their clues','uselist','','main')}${btn('Keep mine','close')}`);
-    act.uselist=()=>{close();save(s=>{s.log=[...l,...wait()];s.bans=bans;s.round.gone=gone});view('clues');toast(`Clues replaced. ${fits.length} of ${W.stations.length} stations left.`)};
+    act.uselist=()=>{close();save(s=>{s.log=[...l,...wait()];s.bans=bans();s.round.gone=gone});view('clues');toast(`Clues replaced. ${fits.length} of ${W.stations.length} stations left.`)};
   }
   act.sendlist=()=>{const log=Game.cleanLog(S.log);if(!log.length)return toast('There are no clues to send yet.');share(`Hide and seek: all ${log.length} clues. Open this to replace the clues on your phone.`,link('c',{t:now(),log,bans:S.bans,gone:S.round.gone}))};
   act.clearclues=()=>sheet(()=>head('Clear all clues?')+`<p>This removes every question and answer from this phone, so the map is clear again. The clock, the rules and the other phone do not change.</p><p class="note">Questions then count as never asked here. Undo is under Clues.</p>${btn('Clear them','clearok','','main')}${btn('Keep them','close')}`);
