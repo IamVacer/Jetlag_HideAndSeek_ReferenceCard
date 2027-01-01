@@ -84,6 +84,7 @@ test('cards: normal, repeated, chalice, veto and late',()=>{
   assert.match(Game.reward({...e,s:'veto'},r,[]),/No cards/);assert.match(Game.reward({...e,ta:T0+6*M},r,[]),/late/)});
 test('links: what goes in comes out, junk is refused',()=>{
   const q={u:'ab12cd',q:'r-2000',t:T0,p:[103.85,1.29],n:2,m:'gps'};assert.deepEqual(Game.cleanQ(Game.dec(Game.enc(q))),{...q,s:'open'});
+  assert.deepEqual(Game.cleanQ({...q,x:['oldone1','<b>','ab12cd']}).x,['oldone1']);assert.equal(Game.cleanQ({...q,x:[]}).x,undefined);
   assert.equal(Game.cleanQ({...q,p:[0,0]}),null);assert.equal(Game.cleanQ({...q,q:'constructor'}),null);assert.equal(Game.cleanQ({...q,u:'<img>'}),null);
   assert.equal(Game.cleanA({u:'ab12cd',s:'done',ta:T0,a:'x'.repeat(99)}),null);
   assert.deepEqual(Game.cleanSetup({areas:['W','bad'],rules:{hide:-4,bus:'x'}},['W']).rules,Game.RULES)});

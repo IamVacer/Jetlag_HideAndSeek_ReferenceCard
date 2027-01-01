@@ -7,8 +7,8 @@ const Track=(()=>{
   const now=()=>Date.now();
 
   /* ---------- what we remember ---------- */
-  const blank=()=>({role:'seek',rules:Game.base(store.get('size','small')),log:[],bans:[],thermo:null,round:{pauses:[],gone:[]},chalice:0,edits:{off:{},add:{}},sets:[],runs:[],station:null,undo:[]});
-  const UNDO=['log','bans','thermo','round','chalice','runs','role','station'];
+  const blank=()=>({role:'seek',rules:Game.base(store.get('size','small')),log:[],bans:[],thermo:null,round:{pauses:[],gone:[]},chalice:0,gone:[],edits:{off:{},add:{}},sets:[],runs:[],station:null,undo:[]});
+  const UNDO=['log','gone','bans','thermo','round','chalice','runs','role','station'];
   const read=()=>{const s={...blank(),...store.get('game',{})};s.rules=Game.cleanRules(s.rules);s.round={pauses:[],gone:[],...s.round};return s};
   let S=read(),app=null,W=null,out=new Set(),fits=[];
   function save(f,undoable=true){
@@ -87,19 +87,21 @@ const Track=(()=>{
     sheet(askBody);
   }
   const draft=()=>{const h=here(),k=Q[D.q].kind,e={q:D.q};
-    if(k==='thermo'){if(S.thermo?.q===D.q){e.p=S.thermo.p;if(h)e.p2=h.ll}}else if(h&&k!=='photo')e.p=h.ll;
+    const was=D.redo&&S.log.find(x=>x.u===D.redo);
+    if(k==='thermo'&&was){e.p=was.p;if(h)e.p2=h.ll}else if(k==='thermo'){if(S.thermo?.q===D.q){e.p=S.thermo.p;if(h)e.p2=h.ll}}else if(h&&k!=='photo')e.p=h.ll;
     if(D.r)e.r=D.r;if(D.near)e.near=D.near;
     if(k==='line'){const n=h&&Geo.nearest(h.ll,W.stations);e.line=D.line||(n&&Object.keys(LINES).find(l=>Game.onLine(n.it,l)))||'NS'}
     if(k==='name')e.st=D.st||(h&&Geo.nearest(h.ll,W.stations)?.it.n);
     return e};
   function askBody(){
     if(!W)return head('Loading')+'<p>The map is still loading.</p>';
-    const q=Q[D.q],k=q.kind,e=draft(),m=e.p?W.mine(e):{},n=cost(q.id),ban=S.bans.includes(q.id);let h=head(`${CATS[q.cat].n}: ${q.id==='r-x'?'choose':NAMES[q.id]}`,CATS[q.cat].c);
+    const q=Q[D.q],k=q.kind,e=draft(),m=e.p?W.mine(e):{},was=D.redo&&S.log.find(x=>x.u===D.redo),n=was?was.n||1:cost(q.id),ban=S.bans.includes(q.id);let h=head(`${CATS[q.cat].n}: ${q.id==='r-x'?'choose':NAMES[q.id]}`,CATS[q.cat].c);
     if(S.rules.off.includes(q.id))return h+'<p>The house rules block this question.</p>';
     if(ban)return h+`<p>A curse has banned this question.</p>${btn('Lift the ban','ban',q.id)}`;
+    if(was)h+=`<p class="warn">This replaces the question you sent at ${at(was.t)}, on both phones. It does not cost extra.</p>`;
     if(clock().phase==='hiding')h+='<p class="warn">The hiding period is still running. Questions start after it.</p>';
     if(S.round.pauses.some(p=>p.b==null))h+='<p class="warn">The clock is paused.</p>';
-    if(n>1)h+=`<p class="warn">Asked ${n===2?'once':n-1+' times'} already, so it now costs ${n===2?'double':n===3?'triple':n+' times as much'}.</p>`;
+    if(n>1&&!was)h+=`<p class="warn">Asked ${n===2?'once':n-1+' times'} already, so it now costs ${n===2?'double':n===3?'triple':n+' times as much'}.</p>`;
     if(k==='thermo'&&!e.p)return h+`<p>Start here, travel at least ${km(q.x)} in a straight line, then ask.</p>${whereBox()}${btn('Start the thermometer here','thermo',q.id,'main'+(here()?'':' off'))}`;
     if(q.id==='r-x')h+=`<label class="f">Distance in metres <input id="d-r" data-in="d-r" type="number" inputmode="numeric" min="50" max="200000" value="${D.r||''}"></label>`;
     if(k==='line')h+=`<label class="f">The line you are riding ${sel('d-line',Object.entries(LINES),e.line)}</label><p class="note">Ask only while you are on a moving train that stops there.</p>`;
@@ -107,7 +109,7 @@ const Track=(()=>{
     let ok=true;
     if(k==='thermo'){
       const d=e.p2?Geo.dist(e.p,e.p2):0;h+=`<p class="big">${km(d)} <small>of ${km(q.x)}</small></p>`;if(d<q.x){h+=`<p class="warn">You need ${km(q.x-d)} more.</p>`;ok=false}
-      h+=btn('Cancel this thermometer','unthermo');
+      if(!was)h+=btn('Cancel this thermometer','unthermo');
     }
     if(k==='place'&&m.it){const l=W.lists[q.x].map(p=>({...p,d:Geo.dist(e.p,p.ll)})).sort((a,b)=>a.d-b.d).slice(0,8);
       h+=`<label class="f">Your nearest ${PLACE[q.x]} ${sel('d-near',l.map(p=>[p.k,`${p.n}, ${km(p.d)}`]),m.it.k)}</label><p class="note">Check it against your map app. Wrong list? ${btn('Edit the places','places',q.x,'link')}</p>`}
@@ -129,9 +131,9 @@ const Track=(()=>{
   act.unthermo=()=>{save(s=>s.thermo=null);close()};
   act.ask=how=>{
     const h=here(),k=Q[D.q].kind,e=draft();if(k!=='photo'&&!h)return toast('Set your position first.');
-    if(open())return toast('Another question is still waiting.');
-    const n={...e,u:uid(),t:now(),s:'open',m:mode(),n:cost(D.q)};if(h&&k!=='photo')n.acc=h.acc;if(S.round.end)n.end=1;if(!n.p)delete n.p;
-    save(s=>{s.log.push(n);if(k==='thermo')s.thermo=null});if(how==='send')send(n);entry(n.u);
+    const re=D.redo,was=re&&S.log.find(x=>x.u===re);if(open()&&open().u!==re)return toast('Another question is still waiting.');
+    const n={...e,u:uid(),t:now(),s:'open',m:mode(),n:was?was.n||1:cost(D.q)};if(h&&k!=='photo')n.acc=h.acc;if(S.round.end)n.end=1;if(!n.p)delete n.p;
+    save(s=>{if(was){s.log=s.log.filter(x=>x.u!==re);s.gone=[...s.gone,re].slice(-5)}s.log.push(n);if(k==='thermo'&&!was)s.thermo=null});D.redo=null;if(how==='send')send(n);entry(n.u);
   };
   const link=(k,o)=>{const g=code().game;return location.origin+location.pathname+'#'+k+'='+Game.enc(g?{...o,g:Game.tag(g)}:o)};
   async function share(msg,url){
@@ -140,7 +142,8 @@ const Track=(()=>{
     try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into your chat.')}
     catch{sheet(()=>head('Copy this')+`<p>Copy it into your chat.</p><textarea readonly rows="7">${esc(t)}</textarea>`)}
   }
-  function send(e){const{u,q,t,p,p2,r,line,st,near,acc,n,m,end}=e;share(`${name(e)}. ${text(e)}`,link('q',{u,q,t,p,p2,r,line,st,near,acc,n,m,end}))}
+  function send(e){const{u,q,t,p,p2,r,line,st,near,acc,n,m,end}=e;share(`${name(e)}. ${text(e)}`,link('q',{u,q,t,p,p2,r,line,st,near,acc,n,m,end,...(S.gone.length&&{x:S.gone})}))}
+  act.redo=u=>{const e=S.log.find(e=>e.u===u),o=open();if(!e)return;if(o&&o.u!==u)return toast('Another question is still waiting. Finish that one first.');D={q:e.q,redo:u};if(e.r)D.r=e.r;sheet(askBody)};
   act.resend=u=>{const e=S.log.find(e=>e.u===u);if(e)send(e)};
 
   /* one question: waiting, or answered and open to correction */
@@ -148,6 +151,7 @@ const Track=(()=>{
     if(!S.log.some(e=>e.u===u))return close();
     sheet(()=>{
       const e=S.log.find(e=>e.u===u);if(!e||!W)return'<p>Gone.</p>';const q=Q[e.q],c=CATS[q.cat],m=e.p?W.mine(e):{};let h=head(name(e),c.c)+`<div class="ask">${esc(text(e))}</div>`;
+      if(S.role==='hide'&&e.s!=='open')return h+`<p>You answered: <b>${esc(Game.said(e,W))}</b></p>${btn('Change my answer','reanswer',u,'main')}${btn('Send the answer again','resendans',u)}${btn('Remove this question','drop',u,'link')}${btn('What do these buttons do?','help','answer','link')}`;
       if(e.s==='open')h+=`<p>Asked at ${at(e.t)}. <b data-tick="due" data-u="${u}"></b></p>`;else h+=`<p>Answer: <b>${esc(Game.said(e,W))}</b>. ${esc(Game.reward(e,S.rules,S.round.pauses,S.chalice))}</p>`;
       h+=`<p class="note">${e.s==='open'?'What did the hider say?':'Wrong? Tap the right answer.'}</p><div class="row wrap">`;
       const mark=a=>e.s==='done'&&e.a===a?'on':'';
@@ -156,14 +160,14 @@ const Track=(()=>{
       h+=btn('Null: none on the map','answer',u+'|null',mark('null'))+btn('Vetoed','answer',u+'|veto',e.s==='veto'?'on':'');
       if(e.s==='open'&&S.role!=='hide')h+=btn('Randomized','random',u);
       h+='</div>';
-      if(e.s==='open'&&S.role!=='hide')h+=btn('Send the link again','resend',u);
+      if(S.role!=='hide'&&!e.old)h+=`<p class="note">Sent the wrong thing?</p>${btn(e.s==='open'?'Send the link again':'Ask the hider to answer again','resend',u)}${btn('Change the question and ask again','redo',u)}`;
       return h+btn(e.s==='open'?'Asked by mistake: take it back':'Remove this question','drop',u,'link')+btn('What do these buttons do?','help','ask','link');
     });
   }
   act.entry=entry;
   act.answer=x=>{const[u,a]=x.split('|');close();save(s=>{const e=s.log.find(e=>e.u===u);if(!e)return;e.ta??=now();if(a==='veto'){e.s='veto';delete e.a}else{e.s='done';e.a=a}});after(u)};
-  function after(u){const e=S.log.find(e=>e.u===u);if(!e)return;const c=W?.clue(e);toast(`${Game.said(e,W)}. ${c?`${fits.length} of ${W.stations.length} stations left.`:'Noted. It rules nothing out.'}`)}
-  act.drop=u=>{close();save(s=>s.log=s.log.filter(e=>e.u!==u));toast('Removed. Undo is under Clues.')};
+  function after(u,lead=''){const e=S.log.find(e=>e.u===u);if(!e)return;const c=W?.clue(e);toast(`${lead}${Game.said(e,W)}. ${c?`${fits.length} of ${W.stations.length} stations left.`:'Noted. It rules nothing out.'}`)}
+  act.drop=u=>{close();save(s=>{s.log=s.log.filter(e=>e.u!==u);if(s.role!=='hide')s.gone=[...s.gone,u].slice(-5)});toast('Removed. Undo is under Clues.')};
   act.ban=q=>{close();save(s=>s.bans=s.bans.includes(q)?s.bans.filter(x=>x!==q):[...s.bans,q])};
   /* the hider's Randomize card: this question goes back unasked, chance picks another from its category */
   act.random=u=>{
@@ -175,6 +179,7 @@ const Track=(()=>{
   /* ---------- answering (hider) ---------- */
   let I=null; // the question that came in
   function incoming(e){
+    const gone=e.x&&S.log.filter(x=>e.x.includes(x.u));if(gone?.length){save(s=>s.log=s.log.filter(x=>!e.x.includes(x.u)));e.swap=1}
     I=e;if(!e.p||!here())navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')GPS.start()}).catch(()=>{});
     sheet(answerBody);
   }
@@ -183,9 +188,10 @@ const Track=(()=>{
     if(!W)return head('Loading')+'<p>The map is still loading.</p>';
     const e=I,q=Q[e.q],c=CATS[q.cat],st=myStation(),byStation=e.m==='station',h0=byStation?st&&{ll:st.ll,acc:0}:here();
     let h=head(name(e),c.c)+`<div class="ask">${esc(text(e))}</div><p>Asked at ${at(e.t)}. <b data-tick="in"></b>${e.p?` ${btn('See the seekers on the map','see','','link')}`:''}</p>`;
+    if(e.swap)h+='<p class="warn">The seekers took back a question you had answered. If you drew cards for it, do not draw again for this one.</p>';
     if(S.rules.off.includes(q.id))h+='<p class="warn">Your house rules block this question. You can ignore it.</p>';
     if(e.n>1)h+=`<p class="note">Asked ${e.n} times now, so you draw ${e.n} times.</p>`;
-    const done=S.log.find(x=>x.u===e.u&&x.s!=='open');if(done)h+=`<p class="warn">You already answered: ${esc(Game.said(done,W))}.</p>`;
+    const done=S.log.find(x=>x.u===e.u&&x.s!=='open');if(done)h+=`<p class="warn">You already answered: ${esc(Game.said(done,W))}. Answering again replaces it.</p>`;
     const t=W.truth(e,h0?.ll,st),kinds=['line','name'].includes(q.kind);
     if(byStation||kinds)h+=`<div class="where"><b>Your station</b><span>${st?esc(st.n):'Not chosen yet'}</span><div class="row">${btn(st?'Change it':'Choose it','station')}</div></div>`;
     if(!byStation&&!kinds&&!['hand','photo','never'].includes(q.kind)){h+=whereBox();if(st&&h0&&Geo.dist(h0.ll,st.ll)>S.rules.zone+GPSLACK)h+=`<p class="warn">You are ${km(Geo.dist(h0.ll,st.ll))} from ${esc(st.n)}, outside your hiding zone.</p>`}
@@ -200,12 +206,14 @@ const Track=(()=>{
   const GPSLACK=25;
   act.see=()=>{const e=I;close();view('map');map.setView([(e.p2||e.p)[1],(e.p2||e.p)[0]],15);seek.clearLayers();[e.p,e.p2].filter(Boolean).forEach((p,i)=>L.circleMarker([p[1],p[0]],{pane:'stations',radius:10,color:'#fff',weight:3,fillColor:'#e63329',fillOpacity:1}).bindTooltip(e.p2?i?'End':'Start':'Seekers',{permanent:true,direction:'top',className:'lbl sk'}).on('click',()=>sheet(answerBody)).addTo(seek));toast('Tap the red dot to go back to the question.')};
   act.reply=a=>{
-    const e=I,s=a==='veto'||a==='random'?a:'done',ta=S.log.find(x=>x.u===e.u)?.ta??now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
+    const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=S.log.find(x=>x.u===e.u)?.ta??now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
     save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
     const done={...e,...ans};close();share(`${name(e)}. ${s==='veto'?'I play Veto.':s==='random'?'I play Randomize: ask another.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
-    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${esc(Game.reward(done,S.rules,S.round.pauses,S.chalice))}</p>${btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
+    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,S.chalice))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
     act.again=()=>share(`${name(e)}. ${s==='veto'?'I play Veto.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
   };
+  act.reanswer=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{a,an,ta,s,x,swap,...q}=e;incoming(q)};
+  act.resendans=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{s,ta,a,an}=e;share(`${name(e)}. ${s==='veto'?'I play Veto.':'Answer: '+Game.said(e,W)+'.'}`,link('a',{u,s,ta,...(s==='done'&&{a}),...(an&&{an})}))};
   act.station=()=>{const back=sheetFn;sheet(()=>head('Your hiding station')+`<p class="note">It stays on this phone.</p><label class="f">Station ${sel('my-st',[['','Choose'],...[...W.stations].sort((a,b)=>a.n<b.n?-1:1).map(s=>[s.n,s.n])],S.station||'')}</label>${btn('Done','stdone','','main')}`);act.stdone=()=>back?sheet(back):close()};
   act.hidehere=n=>{save(s=>s.station=n);app.hide();toast(n+' is your station. It stays on this phone.')};
   const stationExtra=s=>S.role==='hide'?S.station===s.n?'<p class="note"><b>Your hiding station.</b></p>':btn('Hide here','hidehere',s.n,'main'):out.has(s.n)?'<p class="note"><b>Ruled out by the clues.</b></p>':'';
@@ -224,7 +232,8 @@ const Track=(()=>{
       if(!e)return sheet(()=>head('Answer not matched')+'<p>This phone has no question that fits this answer. Open it in the browser you asked from, or tap the question under Clues and enter the answer by hand.</p>');
       if(a.s==='random')return act.random(a.u);
       if(a.s==='done'&&Q[e.q].kind!=='tent'&&![...CATS[Q[e.q].cat].yes,'null'].includes(a.a))return toast('That answer does not fit the question.');
-      close();save(s=>Object.assign(s.log.find(x=>x.u===a.u),{s:a.s,ta:a.ta},a.a?{a:a.a}:{},a.an?{an:a.an}:{}));view('map');return after(a.u)}
+      const was=e.s==='open'?'':Game.said(e,W),is=Game.said({...e,...a},W);
+      close();save(s=>Object.assign(s.log.find(x=>x.u===a.u),{s:a.s,ta:a.ta},a.a?{a:a.a}:{},a.an?{an:a.an}:{}));view('map');return after(a.u,was&&was!==is?`Changed from ${was} to `:'')}
     const s=Game.cleanSetup(o,app.areaNames);if(!s)return toast('That rules link is damaged. Ask for it again.');
     sheet(()=>head('Rules from the other phone')+`<ul class="plain">${ruleLines(s.rules).map(l=>`<li>${l}</li>`).join('')}<li>Border: ${s.areas.length} planning areas</li>${s.t0?`<li>Round started at ${at(s.t0)}</li>`:''}</ul>${btn('Use these rules','usethem','','main')}${btn('Keep mine','close')}`);
     act.usethem=()=>{close();save(x=>{x.rules=s.rules;x.edits=s.edits;x.round=Game.joinRound(x.round,s.t0);if(s.t0){const n=x.log.length;x.log=x.log.filter(e=>e.t>=s.t0);if(x.log.length<n)x.bans=[];if(x.thermo?.t<s.t0)x.thermo=null}});store.set('size',s.rules.size);app.setPlay(s.areas);toast('Both phones now use the same rules.')};

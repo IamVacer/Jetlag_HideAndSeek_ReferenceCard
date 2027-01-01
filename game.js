@@ -176,7 +176,7 @@ const Game=(()=>{
   /* keeps only the fields we know, or returns null */
   function cleanQ(o){
     if(!o||!okId(o.u)||!Object.hasOwn(Q,o.q)||!okT(o.t))return null;const q=Q[o.q],e={u:o.u,q:o.q,t:o.t,s:'open',n:Math.min(9,Math.max(1,o.n|0)),m:o.m==='station'?'station':'gps'};
-    if(okLL(o.p))e.p=o.p;if(okLL(o.p2))e.p2=o.p2;if(Object.hasOwn(LINES,o.line??''))e.line=o.line;if(okS(o.st,40))e.st=o.st;if(okS(o.near,30))e.near=o.near;if(Number.isFinite(o.acc))e.acc=Math.round(o.acc);if(o.end)e.end=1;
+    if(okLL(o.p))e.p=o.p;if(okLL(o.p2))e.p2=o.p2;if(Object.hasOwn(LINES,o.line??''))e.line=o.line;if(okS(o.st,40))e.st=o.st;if(okS(o.near,30))e.near=o.near;if(Number.isFinite(o.acc))e.acc=Math.round(o.acc);if(o.end)e.end=1;if(Array.isArray(o.x)){const x=o.x.filter(u=>okId(u)&&u!==o.u).slice(0,5);if(x.length)e.x=x}
     if(q.id==='r-x'){if(!(o.r>=50&&o.r<=2e5))return null;e.r=o.r}
     return(need[q.kind]||[]).every(k=>e[k])?e:null;
   }
