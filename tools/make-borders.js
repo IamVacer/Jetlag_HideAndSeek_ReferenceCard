@@ -24,4 +24,5 @@ function join(segs){
   return lines;
 }
 for(const k in out){const n=out[k].length;out[k]=join(out[k]);console.log(k,n,'segments,',out[k].length,'lines')}
+out.intl=JSON.parse(fs.readFileSync(D+'borders.json')).intl; // national border from OpenStreetMap, kept as it is
 fs.writeFileSync(D+'borders.json',JSON.stringify(out));

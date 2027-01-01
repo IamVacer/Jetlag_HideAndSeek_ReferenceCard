@@ -112,7 +112,7 @@ const Track=(()=>{
     if(k==='place'&&m.it){const l=W.lists[q.x].map(p=>({...p,d:Geo.dist(e.p,p.ll)})).sort((a,b)=>a.d-b.d).slice(0,8);
       h+=`<label class="f">Your nearest ${PLACE[q.x]} ${sel('d-near',l.map(p=>[p.k,`${p.n}, ${km(p.d)}`]),m.it.k)}</label><p class="note">Check it against your map app. Wrong list? ${btn('Edit the places','places',q.x,'link')}</p>`}
     if(k==='near'&&m.it)h+=`<p>Your nearest: <b>${esc(m.name)}</b>, ${km(m.d)}. ${PLACE[q.x]&&q.x!=='rail'?btn('Edit the places','places',q.x,'link'):''}</p>`;
-    if(k==='edge'&&m.d!=null)h+=`<p>You are <b>${km(m.d)}</b> from the nearest ${q.x==='coast'?'coastline':q.x==='area'?'planning area border':'region border'}.</p>`;
+    if(k==='edge'&&m.d!=null)h+=`<p>You are <b>${km(m.d)}</b> from the nearest ${q.x==='intl'?'international border (Malaysia or Indonesia)':q.x==='coast'?'coastline':q.x==='area'?'planning area border':'region border'}.</p>`;
     if(k==='div'&&m.name)h+=`<p>You are in <b>${esc(m.name)}</b>.</p>`;if(m.lost)h+='<p class="warn">You are not inside any area on this map.</p>';
     if(k==='tent'&&m.list)h+=`<p>${m.list.length} within 2 km: ${esc(m.list.map(p=>p.n).join(', '))}. ${btn('Edit the places','places',q.x,'link')}</p>`;
     if(m.none)h+=`<p class="warn">${k==='tent'?'None within 2 km of you':'None inside the game border'}, so the answer will be null. It still counts as asked and the hider still draws.</p>`;

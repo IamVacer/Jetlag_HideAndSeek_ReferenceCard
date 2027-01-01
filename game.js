@@ -9,12 +9,12 @@ const Game=(()=>{
     tentacles:{n:'Tentacles',c:'--tentacles',draw:[4,2],yes:[]},photos:{n:'Photos',c:'--photos',draw:[1,1],yes:['sent','cannot']}};
   const PLACE={airport:'airport',mountain:'mountain',park:'park',amusement:'amusement park',zoo:'zoo',aquarium:'aquarium',golf:'golf course',museum:'museum',movie:'cinema',hospital:'hospital',library:'library',consulate:'foreign consulate',rail:'MRT or LRT station'};
   const POI=['amusement','zoo','aquarium','golf','museum','movie','hospital','library','consulate'];
-  const EDGE={region:'region border',area:'planning area border',coast:'coastline'};
-  const NONE={'m-street':'street or path','m-landmass':'landmass','s-sea':'sea level','s-water':'body of water','s-hst':'high speed train line','s-intl':'international border'};
+  const EDGE={region:'region border',area:'planning area border',coast:'coastline',intl:'international border'};
+  const NONE={'m-street':'street or path','m-landmass':'landmass','s-sea':'sea level','s-water':'body of water','s-hst':'high speed train line'};
   const Q={},ORDER={};
   const add=(cat,list)=>{ORDER[cat]=list.map(([id,kind,x,medium])=>{Q[id]={id,cat,kind,x,medium:!!medium};return id})};
   add('matching',[['m-airport','place','airport'],['m-line','line'],['m-name','name'],['m-street','hand'],['m-div1','div',0],['m-div2','div',1],['m-div3','div',2],['m-mountain','place','mountain'],['m-landmass','hand'],['m-park','place','park'],...POI.map(p=>['m-'+p,'place',p])]);
-  add('measuring',[['s-airport','near','airport'],['s-hst','never'],['s-rail','near','rail'],['s-intl','hand'],['s-b1','edge','region'],['s-b2','edge','area'],['s-sea','hand'],['s-water','hand'],['s-coast','edge','coast'],['s-mountain','near','mountain'],['s-park','near','park'],...POI.map(p=>['s-'+p,'near',p])]);
+  add('measuring',[['s-airport','near','airport'],['s-hst','never'],['s-rail','near','rail'],['s-intl','edge','intl'],['s-b1','edge','region'],['s-b2','edge','area'],['s-sea','hand'],['s-water','hand'],['s-coast','edge','coast'],['s-mountain','near','mountain'],['s-park','near','park'],...POI.map(p=>['s-'+p,'near',p])]);
   add('thermometer',[['t-1','thermo',1000],['t-5','thermo',5000],['t-15','thermo',15000,1]]);
   add('radar',[...[500,1000,2000,5000,10000,15000,40000,80000,160000].map(r=>['r-'+r,'radar',r]),['r-x','radar',null]]);
   add('tentacles',['museum','library','movie','hospital'].map(p=>['k-'+p,'tent',p,1]));
@@ -41,7 +41,7 @@ const Game=(()=>{
       lists[c]=every[c].filter(p=>!off.has(p.k));
     }
     const edge={};
-    const lines=k=>edge[k]||(edge[k]=(()=>{const out=[];for(const l of data.borders[k]){let run=null;for(let i=1;i<l.length;i++){const a=G.xy(l[i-1]),b=G.xy(l[i]);if(covers((a[0]+b[0])/2,(a[1]+b[1])/2,60)){run?run.push(b):out.push(run=[a,b])}else run=null}}return{near:G.segments(out),any:out.length>0}})());
+    const lines=k=>edge[k]||(edge[k]=(()=>{const out=[];for(const l of data.borders[k]){let run=null;for(let i=1;i<l.length;i++){const a=G.xy(l[i-1]),b=G.xy(l[i]);if(k==='intl'||covers((a[0]+b[0])/2,(a[1]+b[1])/2,60)){run?run.push(b):out.push(run=[a,b])}else run=null}}return{near:G.segments(out),any:out.length>0}})());
     const divs=[data.regions,data.areas,data.subzones];
     const divAt=(i,ll)=>{const p=G.xy(ll);let b=null,m=-200;for(const f of divs[i].features){const d=G.area(f)(...p);if(d>m){m=d;b=f}}return b}; // up to 200 m off shore still counts
     const pick=(c,k)=>lists[c].find(p=>p.k===k);
@@ -129,7 +129,7 @@ const Game=(()=>{
       case'name':return`Is your station's name as long as ${e.st||'mine'}${e.st?` (${e.st.length} characters)`:''}?`;
       case'div':return`Are you in the same ${DIV[q.x]} as me${m.name?` (${m.name})`:''}?`;
       case'near':return`Are you closer to a ${x} than I am${m.d!=null?` (${km(m.d)})`:''}?`;
-      case'edge':return`Are you closer to a ${EDGE[q.x]} than I am${m.d!=null?` (${km(m.d)})`:''}?`;
+      case'edge':return`Are you closer to ${q.x==='intl'?'the':'a'} ${EDGE[q.x]} than I am${m.d!=null?` (${km(m.d)})`:''}?`;
       case'never':case'hand':return q.cat==='matching'?`Is your ${NONE[q.id]} the same as mine?`:`Are you closer to ${q.id==='s-sea'?'sea level':'a '+NONE[q.id]} than I am?`;
       case'thermo':return`I moved ${e.p2?km(G.dist(e.p,e.p2)):km(q.x)}. Hotter or colder?`;
       case'radar':return`Are you within ${q.x||e.r?km(q.x||e.r):'a distance I choose'} of me?`;

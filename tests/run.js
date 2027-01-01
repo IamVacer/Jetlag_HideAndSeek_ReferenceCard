@@ -35,7 +35,7 @@ test('matching museum, seekers near M2: the dividing line is again x=0',()=>{
   assert.equal(left(ent('m-museum','yes',{p:ll(1,0)})),'B,C,Long Name');assert.equal(left(ent('m-museum','no',{p:ll(1,0)})),'A,B');
   assert.equal(truth('m-museum',[1,0],[-1,2]),'no')});
 test('a museum outside the border does not exist; no zoo at all gives a null answer',()=>{
-  assert.equal(W.lists.museum.length,2);assert.equal(truth('m-zoo',[0,0],[1,1]),'null');assert.equal(truth('s-hst',[0,0],[1,1]),'null');assert.equal(W.truth({q:'s-intl'}).need,'you');
+  assert.equal(W.lists.museum.length,2);assert.equal(truth('m-zoo',[0,0],[1,1]),'null');assert.equal(truth('s-hst',[0,0],[1,1]),'null');
   assert.equal(left(ent('m-zoo','null',{p:ll(0,0)})),all)});
 test('measuring museum, seekers 1 km from M2: closer means within 1 km of either museum',()=>{
   assert.equal(left(ent('s-museum','closer',{p:ll(1,0)})),'A,C'); // A and C are 1 km from a museum, zones reach in; B is 1.7 km away
@@ -129,9 +129,14 @@ test('4,000 random questions: the true answer matches a second method and never 
     e.a=r.a;const rest=C.left([e],R);assert.ok(rest.includes(s),`${q.id} dropped ${s.n}`);cut+=187-rest.length;byKind[q.kind]=(byKind[q.kind]||0)+187-rest.length;
   }
   assert.ok(close/done<.02,'too many disagreements: '+close);console.log(`    ${done} answered, ${close} within 45 m of a dividing line, ${(cut/done).toFixed(1)} stations dropped per answer`,JSON.stringify(byKind))});
+test('international border: a station by the Causeway is closer than one in town, and the answer shades the map',()=>{
+  const st=n=>C.stations.find(s=>s.n===n),wd=st('Woodlands North'),ct=st('City Hall'),e=ent('s-intl','closer',{p:ct.ll}),d=C.mine({...e,p:wd.ll}).d;
+  assert.ok(d>200&&d<2500,'Woodlands North to the border: '+d);assert.equal(C.truth(e,wd.ll,wd).a,'closer');assert.equal(C.truth({...e,p:wd.ll},ct.ll,ct).a,'further');
+  const l=C.left([e],R);assert.ok(l.includes(wd)&&l.length<187);
+  assert.ok(Game.World(D,central).mine(e).d>0)});
 test('coast and borders: the nearest point agrees with a plain search over every segment',()=>{
   const seg=(p,l)=>{const q=Geo.xy(p);let b=1/0;for(const s of l)for(let i=1;i<s.length;i++){const a=Geo.xy(s[i-1]),c=Geo.xy(s[i]),dx=c[0]-a[0],dy=c[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1)));b=Math.min(b,Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy))}return b};
-  for(const k of['coast','region','area']){const f=Geo.segments(D.borders[k].map(l=>l.map(Geo.xy)));for(let i=0;i<60;i++){const p=[103.65+rnd()*.35,1.25+rnd()*.2];assert.ok(Math.abs(f(...Geo.xy(p))-seg(p,D.borders[k]))<1e-6)}}});
+  for(const k of['coast','region','area','intl']){const f=Geo.segments(D.borders[k].map(l=>l.map(Geo.xy)));for(let i=0;i<60;i++){const p=[103.65+rnd()*.35,1.25+rnd()*.2];assert.ok(Math.abs(f(...Geo.xy(p))-seg(p,D.borders[k]))<1e-6)}}});
 test('help: every button it explains still exists, and every page button has an explanation',()=>{
   const rd=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),help=rd('help.js'),code=rd('track.js'),html=rd('index.html');
   const acts=new Set([...help.matchAll(/data-do=([a-z]+)\]/g)].map(m=>m[1]));
