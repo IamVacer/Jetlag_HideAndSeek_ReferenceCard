@@ -7,8 +7,8 @@ const Track=(()=>{
   const now=()=>Date.now();
 
   /* ---------- what we remember ---------- */
-  const blank=()=>({role:'seek',rules:Game.base(store.get('size','small')),log:[],bans:[],thermo:null,round:{pauses:[],gone:[]},chalice:0,gone:[],edits:{off:{},add:{}},sets:[],runs:[],station:null,curses:[],undo:[]});
-  const UNDO=['log','gone','bans','thermo','round','chalice','runs','role','station','curses'];
+  const blank=()=>({role:'seek',rules:Game.base(store.get('size','small')),log:[],bans:[],thermo:null,round:{pauses:[],gone:[]},chalice:0,gone:[],edits:{off:{},add:{}},sets:[],runs:[],station:null,curses:[],powers:[],undo:[]});
+  const UNDO=['log','gone','bans','thermo','round','chalice','runs','role','station','curses','powers'];
   const read=()=>{const s={...blank(),...store.get('game',{})};s.rules=Game.cleanRules(s.rules);s.round={pauses:[],gone:[],...s.round};return s};
   let S=read(),app=null,W=null,out=new Set(),fits=[];
   function save(f,undoable=true){
@@ -223,7 +223,7 @@ const Track=(()=>{
   /* the hider's Randomize card: this question goes back unasked, chance picks another from its category */
   act.random=u=>{
     const e=S.log.find(e=>e.u===u);if(!e)return;const l=ORDER[Q[e.q].cat].filter(q=>q!==e.q&&q!=='r-x'&&(S.rules.size==='medium'||!Q[q].medium)&&!S.bans.includes(q)&&!S.rules.off.includes(q)&&!Game.times(S.log,q));
-    save(s=>s.log=s.log.filter(x=>x.u!==u));if(!l.length){close();return toast('No unasked question left in that category.')}
+    save(s=>{s.log=s.log.filter(x=>x.u!==u);s.powers.push({n:'Randomize',t:now()})});if(!l.length){close();return toast('No unasked question left in that category.')}
     const q=l[crypto.getRandomValues(new Uint32Array(1))[0]%l.length];tile(q);toast(`Chance picked ${NAMES[q]}. Ask it now.`);
   };
 
@@ -262,7 +262,7 @@ const Track=(()=>{
   act.see=()=>{const e=I;close();view('map');map.setView([(e.p2||e.p)[1],(e.p2||e.p)[0]],15);seek.clearLayers();[e.p,e.p2].filter(Boolean).forEach((p,i)=>L.circleMarker([p[1],p[0]],{pane:'stations',radius:10,color:'#fff',weight:3,fillColor:'#e63329',fillOpacity:1}).bindTooltip(e.p2?i?'End':'Start':'Seekers',{permanent:true,direction:'top',className:'lbl sk'}).on('click',()=>sheet(answerBody)).addTo(seek));toast('Tap the red dot to go back to the question.')};
   act.reply=a=>{
     const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=e.sendAt>now()?e.sendAt:prev?.ta<=now()?prev.ta:now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
-    save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
+    save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});else st.powers.push({n:'Randomize',t:ta});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
     const done={...e,...ans};close();if(!e.hand)sendAnswer(done,prev?.s==='done');
     if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,chalice()))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.sendAt>now()?`<p>In your chat, schedule the message for <b>${at(e.sendAt)}</b>. It already says you answered then.</p>`:''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
     act.again=()=>sendAnswer(done,prev?.s==='done');
@@ -328,7 +328,18 @@ const Track=(()=>{
     if(two)h+='<p class="warn">Another curse already stops questions or trains. Only one of those may be active at a time.</p>';
     return h+btn('Log it and tell the other phone','cursego','','main');
   };
-  act.curse=()=>{C={n:'',stop:'',b:[]};sheet(curseBody)};
+  /* power-ups played: vetoes and moves are already in the game, the rest are noted */
+  const played=()=>[...S.powers,...S.log.filter(e=>e.s==='veto').map(e=>({n:'Veto',t:e.ta,x:name(e)})),...S.round.pauses.filter(p=>p.why==='move').map(p=>({n:'Move',t:p.a}))].sort((a,b)=>b.t-a.t);
+  const item=(n,txt,tag,cls,doit,x)=>`<li><button data-do="${doit}" data-x="${esc(x)}"><span>${esc(n)}<small>${esc(txt)}</small></span><b class="${cls}">${tag}</b></button></li>`;
+  const cardsBody=()=>{
+    const on=curses(),pw=played(),times=n=>n>1?`Played ×${n}`:n?'Played':'';
+    return head('Curses and power-ups')+`<p class="note">Tap one to log it or read more. The card itself has the full text.</p><p class="lab">Power-ups</p><ol class="log">${Object.entries(Game.POWERS).map(([n,t])=>item(n,t,times(pw.filter(p=>p.n===n).length),'','power',n)).join('')}</ol><p class="lab">Curses</p><ol class="log">${Object.entries(Game.CURSES).map(([n,t])=>{const all=S.curses.filter(c=>c.n===n),a=on.find(c=>c.n===n);return item(n,t,a?'Active':times(all.length),a?'open':'',a?'cursesee':'curse',a?a.u:n)}).join('')}</ol>`};
+  act.cards=()=>sheet(cardsBody);
+  act.power=n=>sheet(()=>{const hand=!['Veto','Randomize','Move'].includes(n),l=played().filter(p=>p.n===n),c=clock();
+    return head(n)+`<p>${esc(Game.POWERS[n])}</p>${l.map(p=>`<p class="note">Played at ${at(p.t)}${p.x?`, on ${esc(p.x)}`:''}.</p>`).join('')}${hand&&S.role==='hide'&&running()?btn('I played this card','powerlog',n,'main')+'<p class="note">Noted on this phone only. The seekers do not need to know.</p>':''}${n==='Move'&&c.phase==='seeking'&&!c.open?btn('Play Move','move','','main'):''}${hand&&l.length?btn('Remove the last one','powerdrop',n,'link'):''}${btn('Back to the list','cards')}`});
+  act.powerlog=n=>{save(s=>s.powers.push({n,t:now()}));act.cards();toast(n+': noted.')};
+  act.powerdrop=n=>{save(s=>{const i=s.powers.findLastIndex(p=>p.n===n);if(i>=0)s.powers.splice(i,1)});act.cards()};
+  act.curse=n=>{if(!running())return toast('Start the round first.');C={n:n||'',stop:'',b:[]};sheet(curseBody)};
   const setCurse=c=>save(s=>{s.curses=[...s.curses.filter(x=>x.u!==c.u),c];if(c.b)s.bans=[...new Set([...s.bans,...c.b])]});
   const tellCurse=c=>share([`🟥 CURSE: ${c.n.toUpperCase()}${c.done?' IS OVER':''}`,...(c.done?[]:[c.b?`Banned: ${c.b.map(qname).join('; ')}`:Game.CURSES[c.n]].filter(Boolean)),...(c.stop&&!c.done?[`⛔ ${Game.STOPS[c.stop]}`]:[]),`🕒 ${c.done?`Over at ${at(c.done)}`:`Played ${at(c.t)}${c.min?`, lasts ${c.min} min`:''}`}`,...(c.bonus?[`🎁 Hider wins ${c.bonus} min`]:[]),'','Tap to log it:'].join('\n'),link('k',c));
   act.cursego=()=>{const c=Game.cleanK({u:uid(),t:now(),n:C.n,min:+C.min||undefined,stop:C.stop,b:C.n==='Drained Brain'?C.b:[]});if(!c)return toast('Choose the curse first.');if(c.b)c.done=c.t;close();setCurse(c);toast(c.b?'Those questions are banned on this phone.':'Curse logged.');tellCurse(c.b?{...c,done:undefined}:c)};
@@ -392,7 +403,8 @@ const Track=(()=>{
     }
     if(run)h+='<p class="note">Pause, end game and Found do not travel by link: tap them on both phones. Move and curses send a link.</p>';
     h+=`<div class="row"><label class="f check"><input type="checkbox" data-ch="chalice" ${S.chalice?'checked':''}> Overflowing Chalice: one extra card on every draw</label></div></section>`;
-    if(run){const on=new Set(curses().map(c=>c.u));h+=`<section class="category"><div class="cat-title">Curses</div>${S.curses.length?`<ol class="log">${[...S.curses].reverse().map(c=>`<li><button data-do="cursesee" data-x="${c.u}"><span>${esc(c.n)}<small>${at(c.t)}${c.bonus?`, hider won ${c.bonus} min`:''}</small></span><b class="${on.has(c.u)?'open':''}">${c.b?'Banned':on.has(c.u)?c.min?`<span data-tick="curse" data-u="${c.u}"></span>`:'Active':'Over'}</b></button></li>`).join('')}</ol>`:'<p class="note">None yet. Either of you can log one; the link puts it on the other phone.</p>'}${btn('Log a curse','curse')}<p class="note">Veto and Randomize are on the question itself. Cards that only change the hider's hand need nothing here.</p></section>`}
+    {const on=new Set(curses().map(c=>c.u)),all=[...S.curses.map(c=>({t:c.t,h:`<li><button data-do="cursesee" data-x="${c.u}"><span>${esc(c.n)}<small>Curse, ${at(c.t)}${c.bonus?`, hider won ${c.bonus} min`:''}</small></span><b class="${on.has(c.u)?'open':''}">${c.b?'Banned':on.has(c.u)?c.min?`<span data-tick="curse" data-u="${c.u}"></span>`:'Active':'Over'}</b></button></li>`})),...played().map(p=>({t:p.t,h:`<li><button data-do="power" data-x="${esc(p.n)}"><span>${esc(p.n)}<small>Power-up, ${at(p.t)}${p.x?`, on ${esc(p.x)}`:''}</small></span><b>Played</b></button></li>`}))].sort((a,b)=>b.t-a.t);
+      h+=`<section class="category"><div class="cat-title">Curses and power-ups</div>${all.length?`<ol class="log">${all.map(x=>x.h).join('')}</ol>`:'<p class="note">None played yet.</p>'}<div class="row wrap">${btn('See the full list','cards')}${run?btn('Log a curse','curse'):''}</div><p class="note">Curses and Move send a link to the other phone. Veto and Randomize are on the question itself.</p></section>`}
     if(S.runs.length){const best=S.runs.reduce((a,b)=>b.run+b.bonus*6e4>a.run+a.bonus*6e4?b:a);h+=`<section class="category"><div class="cat-title">Runs</div><ol class="log">${S.runs.map((x,i)=>`<li><button data-do="run" data-x="${i}"><span>${esc(x.n)}<small>${hms(x.run)} hidden, ${x.bonus} min in cards</small></span><b class="${x===best?'done':''}">${hms(x.run+x.bonus*6e4)}</b></button></li>`).join('')}</ol><p class="note">The longest single run wins. Runs are never added up.</p></section>`}
     h+=`<section class="category"><div class="cat-title">House rules</div>${run?'<p class="note">Locked while a round runs.</p>':''}${seg('size',[['small','Small'],['medium','Medium']],r.size,lock)}`;
     const b=Game.base(r.size),num=(k,l,u)=>`<label class="f num"><span>${l}${r[k]!==b[k]?' <em>house rule</em>':''}</span><input type="number" inputmode="numeric" data-ch="rule" data-k="${k}" value="${r[k]}"${lock}> ${u}</label>`;
@@ -408,17 +420,17 @@ const Track=(()=>{
   }
   act.role=v=>{if(v!==S.role)unlock(`Enter it to switch this phone to ${v==='hide'?'hiding':'seeking'}.`,()=>save(s=>s.role=v))};
   act.msg=v=>{store.set('msg',v);render()};
-  act.start=()=>{const n=S.log.length;save(s=>Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{t0:now(),pauses:[],gone:[]},curses:[]}));toast('The hiding period has started.'+(n?' Earlier questions are cleared; Undo is under Clues.':''))};
+  act.start=()=>{const n=S.log.length;save(s=>Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{t0:now(),pauses:[],gone:[]},curses:[],powers:[]}));toast('The hiding period has started.'+(n?' Earlier questions are cleared; Undo is under Clues.':''))};
   act.shift=m=>save(s=>s.round.t0+=+m*6e4);
   act.pause=()=>save(s=>s.round.pauses.push({a:now(),b:null}));
   act.resume=()=>save(s=>s.round.pauses.forEach(p=>p.b??=now()));
   act.endgame=()=>save(s=>{s.round.end?delete s.round.end:s.round.end=now()});
-  act.cancel=()=>{save(s=>{s.round={pauses:[],gone:[]};s.curses=[]});toast('Round cancelled. Undo is under Clues.')};
+  act.cancel=()=>{save(s=>{s.round={pauses:[],gone:[]};s.curses=[];s.powers=[]});toast('Round cancelled. Undo is under Clues.')};
   act.move=()=>{if(open())return toast('Answer the open question first.');sheet(()=>head('Hider plays Move')+`<p>The hider throws away every card and names the old station. The clock stops and the seekers stay where they are until the move is over.</p><label class="f">Old station ${sel('mv',[...W.stations].sort((a,b)=>a.n<b.n?-1:1).map(s=>[s.n,s.n]),S.station||fits[0]?.n)}</label><label class="f num"><span>Time on the card</span><input id="mv-min" type="number" inputmode="numeric" min="1" max="600"> min</label><p class="note">With a time, both phones carry on by themselves when it ends. Without one, tap "The move is over" on both.</p>${btn('Start the move and tell the other phone','moved','','main')}`)};
   act.moved=()=>{const n=$('#mv').value,v=+$('#mv-min').value,min=v>0&&v<=600?v:undefined,t=now();close();moveNow(n,t,min);toast('Shading cleared. The old station is out.');share([`🟥 THE HIDER PLAYS MOVE`,`🚉 Old station: ${n}`,`🕒 ${at(t)}${min?`, ${min} min to move`:''}`,'⛔ Seekers: stay put and ask nothing','','Tap to log it:'].join('\n'),link('k',{mv:n,t,min}))};
   const won=()=>S.curses.reduce((n,c)=>n+(c.bonus||0),0);
   act.found=()=>{const t=now();sheet(()=>head('Found')+`<p class="big">${hms(Game.clock({...S.round,found:t},S.log,S.rules,t).run)}</p><label class="f">Who was hiding <input id="fn" maxlength="30" value="Run ${S.runs.length+1}"></label><label class="f num"><span>Time bonus cards in hand</span><input id="fb" type="number" inputmode="numeric" min="0" value="${won()}"> min</label>${won()?`<p class="note">Starts at ${won()} min, won from curses. Add the cards in hand to it.</p>`:''}${btn('Save the run','keep',t,'main')}<p class="note">The question list clears for the next round, and this phone swaps sides.</p>`)};
-  act.keep=t=>{const n=$('#fn').value.trim()||'Run',b=Math.max(0,+$('#fb').value||0);close();save(s=>{s.runs.push({n,run:Game.clock({...s.round,found:+t},s.log,s.rules,+t).run,bonus:b});Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{pauses:[],gone:[]},curses:[],station:null,role:s.role==='hide'?'seek':'hide'})});toast('Run saved. Undo is under Clues.')};
+  act.keep=t=>{const n=$('#fn').value.trim()||'Run',b=Math.max(0,+$('#fb').value||0);close();save(s=>{s.runs.push({n,run:Game.clock({...s.round,found:+t},s.log,s.rules,+t).run,bonus:b});Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{pauses:[],gone:[]},curses:[],powers:[],station:null,role:s.role==='hide'?'seek':'hide'})});toast('Run saved. Undo is under Clues.')};
   act.run=i=>sheet(()=>{const x=S.runs[i];return x?head(x.n)+`<label class="f">Name <input id="rn" maxlength="30" value="${esc(x.n)}"></label><label class="f num"><span>Time bonus cards</span><input id="rb" type="number" inputmode="numeric" min="0" value="${x.bonus}"> min</label>${btn('Save','runsave',i,'main')}${btn('Remove this run','rundrop',i,'link')}`:''});
   act.runsave=i=>{const n=$('#rn').value.trim(),b=Math.max(0,+$('#rb').value||0);close();save(s=>{s.runs[i]={...s.runs[i],n:n||s.runs[i].n,bonus:b}})};
   act.rundrop=i=>{close();save(s=>s.runs.splice(+i,1))};

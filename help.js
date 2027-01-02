@@ -90,6 +90,8 @@ const Help=(()=>{
       ['#round [data-do=endgame]','End game has begun','Tap it on both phones when the seekers are in the hiding zone and off transit. The hider then stays put.'],
       ['#round [data-do=move]','Hider plays Move','Stops the clock, clears the shading and rules out the old station. It sends a link, so the other phone does the same. Type the time on the card and both phones carry on by themselves.'],
       ['#round [data-do=curse]','Log a curse','Pick the curse, its time limit, and whether it stops questions or trains. The link puts it on the other phone. If it stops questions, asking is locked until it is over.'],
+      ['#round [data-do=cards]','See the full list','Every curse and power-up with a short reminder, and which ones are active or already played. Tap one to log it.'],
+      ['#round [data-do=power]','A power-up in the list','Shows what it does and when it was played.'],
       ['#round [data-do=cursesee]','A curse in the list','Shows what it does and the time left. Tap it to say it is over, or to note minutes the hider won.'],
       ['#round [data-do=found]','Found the hider','Ends the round. Tap it on both phones, add the time bonus cards and save the run. Each phone then swaps sides for the next round.'],
       ['#round [data-do=cancel]','Cancel this round','Clears the clock. Undo is under Clues.'],
