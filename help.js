@@ -127,7 +127,8 @@ const Help=(()=>{
   const chapters=[['The short version',LIST.rules.map(([,n,t])=>[n,t])],...RULES_LONG];
   const rules=()=>{
     const w=find.trim().toLowerCase().split(/\s+/).filter(Boolean),l=chapters.slice(w.length?1:0).map(([c,x])=>[c,x.filter(([n,t])=>w.every(k=>(c+' '+n+' '+t).toLowerCase().includes(k)))]).filter(([,x])=>x.length);
-    return(l.map(([c,x],i)=>`<details class="rules"${w.length||!i?' open':''}><summary>${esc(c)}</summary><dl class="what">${x.map(([n,t])=>`<dt>${esc(n)}</dt><dd>${esc(t)}</dd>`).join('')}</dl></details>`).join('')||'<p>Nothing found. Try another word.</p>')+'<p class="note">The whole rulebook in our own words, in metric, for small and medium games. Your printed book and cards decide any dispute. <a href="https://www.lifack.ch/docs/quick_start_guide/" target="_blank" rel="noopener">The original text</a> is online, in miles.</p>';
+    if(w.length)l.sort((a,b)=>b[1].some(([n])=>w.every(k=>n.toLowerCase().includes(k)))-a[1].some(([n])=>w.every(k=>n.toLowerCase().includes(k))));
+    return(l.map(([c,x],i)=>`<details class="rules"${w.length||!i?' open':''}><summary>${esc(c)}</summary><dl class="what">${x.map(([n,t])=>`<dt>${esc(n)}</dt><dd>${t.includes('\n')?`<ul>${t.split('\n').map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:esc(t)}</dd>`).join('')}</dl></details>`).join('')||'<p>Nothing found. Try another word.</p>')+'<p class="note">The whole rulebook in our own words, in metric, for small and medium games. Your printed book and cards decide any dispute. <a href="https://www.lifack.ch/docs/quick_start_guide/" target="_blank" rel="noopener">The original text</a> is online, in miles.</p>';
   };
   document.addEventListener('input',e=>{if(e.target.id==='rulefind'){find=e.target.value;$('#rulelist').innerHTML=rules()}});
   const page=()=>{
