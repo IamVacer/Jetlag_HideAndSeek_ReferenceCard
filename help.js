@@ -122,10 +122,19 @@ const Help=(()=>{
 
   /* ---------- the help page ---------- */
   let tab='now',back=null;
+  /* the rules: the short version open, every chapter of the long one folded; a search opens what matches */
+  let find='';
+  const chapters=[['The short version',LIST.rules.map(([,n,t])=>[n,t])],...RULES_LONG];
+  const rules=()=>{
+    const w=find.trim().toLowerCase().split(/\s+/).filter(Boolean),l=chapters.slice(w.length?1:0).map(([c,x])=>[c,x.filter(([n,t])=>w.every(k=>(c+' '+n+' '+t).toLowerCase().includes(k)))]).filter(([,x])=>x.length);
+    return(l.map(([c,x],i)=>`<details class="rules"${w.length||!i?' open':''}><summary>${esc(c)}</summary><dl class="what">${x.map(([n,t])=>`<dt>${esc(n)}</dt><dd>${esc(t)}</dd>`).join('')}</dl></details>`).join('')||'<p>Nothing found. Try another word.</p>')+'<p class="note">The whole rulebook in our own words, in metric, for small and medium games. Your printed book and cards decide any dispute. <a href="https://www.lifack.ch/docs/quick_start_guide/" target="_blank" rel="noopener">The original text</a> is online, in miles.</p>';
+  };
+  document.addEventListener('input',e=>{if(e.target.id==='rulefind'){find=e.target.value;$('#rulelist').innerHTML=rules()}});
   const page=()=>{
     let h=head('Help')+`<div class="htabs">${Object.entries(TABS).map(([k,t])=>`<button data-do="helptab" data-x="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}</div>`;
     if(tab==='now'){const[t,l]=now();h+=`<h3>${t}</h3><ol class="steps">${l.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">This changes as the round goes on. Pause, end game and Found must be tapped on both phones.</p>`}
-    else h+=`<dl class="what">${LIST[tab].map(([,n,t])=>`<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>`+(tab==='rules'?'<p class="note">Our short version. The <a href="https://www.lifack.ch/docs/quick_start_guide/" target="_blank" rel="noopener">full rulebook</a> is online, in miles. Your physical book decides any dispute.</p>':'');
+    else if(tab==='rules')h+=`<label class="f">Search the rules <input id="rulefind" type="search" placeholder="For example: veto, park, egg" autocomplete="off" value="${esc(find)}"></label><div id="rulelist">${rules()}</div>`;
+    else h+=`<dl class="what">${LIST[tab].map(([,n,t])=>`<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>`;
     if(back)return h+btn('Back','helpback','','main');
     return h+btn('Tap a button to see what it does','point','','main')+`<div class="row">${btn('Seeker tour','tour','seek')}${btn('Hider tour','tour','hide')}</div>`;
   };

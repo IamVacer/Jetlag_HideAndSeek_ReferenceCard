@@ -108,6 +108,10 @@ test('a scheduled answer: the clock time is read in Singapore time and counts fr
   assert.equal(Game.clockTime('12:24',n),at('2027-01-02T12:24:00'));assert.equal(Game.clockTime('12:18',n),n);assert.equal(Game.clockTime('12:10',n),null);assert.equal(Game.clockTime('',n),null);assert.equal(Game.clockTime('00:01',n),null);
   assert.equal(Game.clockTime('00:03',at('2027-01-02T23:58:00')),at('2027-01-03T00:03:00'));
   const e={...ent('p-1','sent'),t:at('2027-01-02T12:14:20')},r=Game.base('small');assert.ok(!Game.late({...e,ta:at('2027-01-02T12:24:00')},r,[]));assert.ok(Game.late({...e,ta:at('2027-01-02T12:25:00')},r,[]))});
+test('long rules: every curse and power-up has a note, and no US units stand alone',()=>{
+  const L=new Function(fs.readFileSync(path.join(__dirname,'../rules.js'),'utf8')+';return RULES_LONG')(),all=L.flatMap(([c,x])=>x),notes=L.find(([c])=>c==='Curses: notes for each one')[1].map(x=>x[0]);
+  assert.deepEqual(notes,Object.keys(Game.CURSES));
+  for(const[n,t]of all){assert.ok(n&&t.length>10,n);if(/\bfeet\b(?! or about)/i.test(t.replace(/Gambler's Feet/g,'')))assert.match(t,/about \d+ m/);assert.doesNotMatch(t,/\bmiles?\b|\binch/i)}});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
 test('blocked questions travel with the rules; links from another game are refused',()=>{
