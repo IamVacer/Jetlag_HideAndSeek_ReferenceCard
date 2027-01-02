@@ -168,6 +168,10 @@ const Game=(()=>{
   /* ---------- links between the phones. Everything after # stays off the web server ---------- */
   const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+  /* the same, squeezed: for a whole clue list */
+  const pipe=(bytes,s)=>new Response(new Blob([bytes]).stream().pipeThrough(s)).arrayBuffer().then(b=>new Uint8Array(b));
+  const zip=async o=>btoa(String.fromCharCode(...await pipe(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream('deflate-raw')))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const unzip=async s=>JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),new DecompressionStream('deflate-raw'))));
   const okLL=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>103&&p[0]<104.6&&p[1]>1&&p[1]<1.7;
   const okS=(s,n=80)=>typeof s==='string'&&s.length>0&&s.length<=n;
   const okT=t=>Number.isFinite(t)&&t>1.7e12&&t<5e12;
@@ -204,6 +208,6 @@ const Game=(()=>{
     const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,1000);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,cleanQ,cleanA,cleanLog,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
 })();
 if(typeof module!=='undefined')module.exports=Game;

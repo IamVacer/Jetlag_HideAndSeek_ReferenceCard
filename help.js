@@ -99,6 +99,7 @@ const Help=(()=>{
       ['#round [data-do=blocks]','Block questions','Tick the questions nobody may ask in this game.'],
       ['#round [data-do=rulebook]','Back to the rulebook','Removes every house rule.'],
       ['#round [data-do=saveset],#round [data-do=useset]','Saved sets','Keeps these house rules under a name, to use again later.'],
+      ['#round [data-do=msg]','Text card / Picture card','How your questions and answers look in the chat. Both carry the link. If the link is missing under a picture, go back to Text card and send it again.'],
       ['#round [data-do=sendrules]','Send the rules to the other phone','One link with the rules, the border, the places and the start time.'],
       ['#round [data-do=places]','Places that count','Untick a place that should not count, or add one that is missing. Then send the rules again.']]};
   const TAB_TIP={map:'The map, its layers and the shading.',q:'Every question you can ask.',clues:'What was asked, and what is left.',round:'Codes, sides, clock and house rules.'};

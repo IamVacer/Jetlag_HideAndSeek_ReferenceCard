@@ -155,13 +155,39 @@ const Track=(()=>{
     save(s=>{if(was){s.log=s.log.filter(x=>x.u!==re);s.gone=[...s.gone,re].slice(-5)}s.log.push(n);if(k==='thermo'&&!was)s.thermo=null});D.redo=null;if(how==='send')send(n);entry(n.u);
   };
   const link=(k,o)=>{const g=code().game;return location.origin+location.pathname+'#'+k+'='+Game.enc(g?{...o,g:Game.tag(g)}:o)};
-  async function share(msg,url){
+  /* what the chat shows: the question or answer laid out like a card, so the chat itself is a log */
+  const MARK={matching:'⬛',measuring:'🟩',thermometer:'🟨',radar:'🟧',tentacles:'🟪',photos:'🟦'};
+  const reply=e=>e.s==='veto'?'Veto':e.s==='random'?'Randomize: ask another':Game.said(e,W);
+  function facts(e,changed){
+    const ans=e.s!=='open',l=[ans?`Asked ${at(e.t)}, answered ${at(e.ta)}`:`Asked ${at(e.t)}, answer within ${Game.limit(e,S.rules)/6e4} min`];
+    if(!ans&&e.n>1)l.push(`Asked ${e.n} times, so it costs ${e.n} times as much`);
+    if(ans&&e.s!=='random')l.push(changed?'Answer changed. No new cards.':'Hider: '+Game.reward(e,S.rules,S.round.pauses,S.chalice));
+    return l;
+  }
+  const card=(e,changed)=>{const ans=e.s!=='open',[when,...more]=facts(e,changed);return[`${MARK[Q[e.q].cat]} ${name(e).toUpperCase()}`,`❓ ${text(e)}`,...(ans?[`➡️ ${reply(e).toUpperCase()}`]:[]),`🕒 ${when}`,...more.map(x=>`🃏 ${x}`),'',ans?'Tap to log the answer:':'Tap to answer:'].join('\n')};
+  async function picture(e,changed){
+    const X=1080,P=72,c=document.createElement('canvas'),g=c.getContext('2d'),css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),q=Q[e.q],col=css(CATS[q.cat].c)||'#1f2536',on=['thermometer','photos'].includes(q.cat)?'#1a1a1a':'#fff',B="'Archivo Black','Archivo',sans-serif",I="'Inter',sans-serif";
+    const wrap=(s,f)=>{g.font=f;const out=[];let l='';for(const w of s.split(' ')){const n=l?l+' '+w:w;if(l&&g.measureText(n).width>X-2*P-80){out.push(l);l=w}else l=n}return[...out,l]};
+    const T=[[wrap(NAMES[e.q]&&name(e).split(': ').slice(1).join(': ').toUpperCase(),'64px '+B),'64px '+B,76,'#1a1a1a'],[wrap(text(e),'500 46px '+I),'500 46px '+I,62,'#1a1a1a']],F=facts(e,changed).flatMap(x=>wrap(x,'500 34px '+I)),A=e.s==='open'?null:wrap(reply(e).toUpperCase(),'84px '+B);
+    const H=40+170+T.reduce((n,[l,,h])=>n+l.length*h+34,40)+(A?A.length*96+80:0)+F.length*48+70+40;c.width=X;c.height=H;
+    g.fillStyle='#f3f1ee';g.fillRect(0,0,X,H);g.beginPath();g.roundRect(40,40,X-80,H-80,36);g.fillStyle='#fff';g.fill();g.save();g.clip();g.fillStyle=col;g.fillRect(40,40,X-80,170);
+    const sym=document.querySelector($(`#cat-${Object.keys(CATS).indexOf(q.cat)+1} .cat-icon use`)?.getAttribute('href')||'#none');let tx=P;
+    if(sym)try{const im=new Image();im.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="${sym.getAttribute('viewBox')||'0 0 24 24'}" style="color:${on}" ${[...document.querySelector('.cat-icon svg').attributes].filter(a=>/^(fill|stroke)/.test(a.name)).map(a=>`${a.name}="${a.value}"`).join(' ')} fill="currentColor">${sym.innerHTML}</svg>`);await im.decode();g.drawImage(im,P,70,110,110);tx=P+140}catch{}
+    g.restore();g.textBaseline='alphabetic';g.fillStyle=on;g.font='58px '+B;g.fillText(CATS[q.cat].n.toUpperCase(),tx,146);
+    let y=250;for(const[l,f,h,k]of T){g.font=f;g.fillStyle=k;for(const s of l){y+=h*.8;g.fillText(s,P+8,y);y+=h*.2}y+=34}
+    if(A){g.fillStyle=col;g.beginPath();g.roundRect(P,y,X-2*P,A.length*96+40,24);g.fill();g.fillStyle=on;g.font='84px '+B;g.textAlign='center';for(const s of A){y+=96;g.fillText(s,X/2,y)}g.textAlign='left';y+=80}
+    g.font='500 34px '+I;g.fillStyle='#555';for(const s of F){y+=40;g.fillText(s,P+8,y);y+=8}
+    const b=await new Promise(r=>c.toBlob(r,'image/png'));return new File([b],'hide-and-seek.png',{type:'image/png'});
+  }
+  async function share(msg,url,pic){
     const t=msg+'\n'+url;
+    if(pic&&store.get('msg','text')==='pic')try{const files=[await picture(...pic)];if(navigator.canShare?.({files}))return await navigator.share({files,text:t})}catch(e){if(e.name==='AbortError')return}
     try{if(navigator.share)return await navigator.share({text:t})}catch(e){if(e.name==='AbortError')return}
     try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into your chat.')}
     catch{sheet(()=>head('Copy this')+`<p>Copy it into your chat.</p><textarea readonly rows="7">${esc(t)}</textarea>`)}
   }
-  function send(e){const{u,q,t,p,p2,r,line,st,near,acc,n,m,end}=e;share(`${name(e)}. ${text(e)}`,link('q',{u,q,t,p,p2,r,line,st,near,acc,n,m,end,...(S.gone.length&&{x:S.gone})}))}
+  function send(e){const{u,q,t,p,p2,r,line,st,near,acc,n,m,end}=e;share(card(e),link('q',{u,q,t,p,p2,r,line,st,near,acc,n,m,end,...(S.gone.length&&{x:S.gone})}),[e])}
+  const sendAnswer=(e,changed)=>{const{u,s,ta,a,an}=e;return share(card(e,changed),link('a',{u,s,ta,...(s==='done'&&{a}),...(an&&{an})}),[e,changed])};
   act.redo=u=>{const e=S.log.find(e=>e.u===u),o=open();if(!e)return;if(o&&o.u!==u)return toast('Another question is still waiting. Finish that one first.');D={q:e.q,redo:u};if(e.r)D.r=e.r;sheet(askBody)};
   act.resend=u=>{const e=S.log.find(e=>e.u===u);if(e)send(e)};
 
@@ -229,19 +255,23 @@ const Track=(()=>{
   act.reply=a=>{
     const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=S.log.find(x=>x.u===e.u)?.ta??now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
     save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
-    const done={...e,...ans};close();if(!e.hand)share(`${name(e)}. ${s==='veto'?'I play Veto.':s==='random'?'I play Randomize: ask another.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
+    const done={...e,...ans};close();if(!e.hand)sendAnswer(done,prev?.s==='done');
     if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,S.chalice))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
-    act.again=()=>share(`${name(e)}. ${s==='veto'?'I play Veto.':'Answer: '+Game.said(done,W)+'.'}`,link('a',ans));
+    act.again=()=>sendAnswer(done,prev?.s==='done');
   };
   act.reanswer=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{a,an,ta,s,x,swap,...q}=e;incoming(q)};
-  act.resendans=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{s,ta,a,an}=e;share(`${name(e)}. ${s==='veto'?'I play Veto.':'Answer: '+Game.said(e,W)+'.'}`,link('a',{u,s,ta,...(s==='done'&&{a}),...(an&&{an})}))};
+  act.resendans=u=>{const e=S.log.find(x=>x.u===u);if(e)sendAnswer(e)};
   act.station=()=>{const back=sheetFn;sheet(()=>head('Your hiding station')+`<p class="note">It stays on this phone.</p><label class="f">Station ${sel('my-st',[['','Choose'],...[...W.stations].sort((a,b)=>a.n<b.n?-1:1).map(s=>[s.n,s.n])],S.station||'')}</label>${btn('Done','stdone','','main')}`);act.stdone=()=>back?sheet(back):close()};
   act.hidehere=n=>{save(s=>s.station=n);app.hide();toast(n+' is your station. It stays on this phone.')};
   const stationExtra=s=>S.role==='hide'?S.station===s.n?'<p class="note"><b>Your hiding station.</b></p>':btn('Hide here','hidehere',s.n,'main'):out.has(s.n)?'<p class="note"><b>Ruled out by the clues.</b></p>':'';
 
   /* ---------- links coming in ---------- */
   function take(raw){
+    const z=/#z=([\w-]{8,60000})/.exec(String(raw));if(z)return Game.unzip(z[1]).catch(()=>null).then(o=>opened(['','c'],o));
     const m=/[#?&]?([qasc])=([\w-]{8,60000})/.exec(String(raw).slice(String(raw).lastIndexOf('#')));let o=null;if(m)try{o=Game.dec(m[2])}catch{}
+    return opened(m,o);
+  }
+  function opened(m,o){
     if(!o)return toast('That is not a link from this game.');
     const fit=Game.linkFits(code().game,o.g);
     if(fit!=='ok')return sheet(()=>head(fit==='need'?'Enter the game code first':'Not from this game')+`<p>${fit==='need'?'This link is from a game with a game code. Enter the same code under Round, then open the link again.':'This link does not carry your game code. Check both phones have the same one under Round, then send it again.'}</p>${btn('Open Round','view','round','main')}${btn('Close','close')}`);
@@ -271,11 +301,13 @@ const Track=(()=>{
     sheet(()=>head('Clues from the other phone')+`<ul class="plain"><li>Theirs: <b>${line(l,gone)}</b>${o.t>0?`, sent at ${at(o.t)}`:''}</li><li>Yours now: <b>${line(S.log,S.round.gone)}</b></li></ul>${o.t<S.round.t0-6e5?'<p class="warn">This list is from before this round started.</p>':''}${bad?`<p class="warn">${bad} of their questions could not be read and will be missing.</p>`:''}${wait().length?'<p class="note">Your waiting question stays.</p>':''}<p>Their list replaces yours. Undo is under Clues.</p>${btn('Use their clues','uselist','','main')}${btn('Keep mine','close')}`);
     act.uselist=()=>{close();save(s=>{s.log=[...l,...wait()];s.bans=bans();s.round.gone=gone});view('clues');toast(`Clues replaced. ${fits.length} of ${W.stations.length} stations left.`)};
   }
-  act.sendlist=()=>{const log=Game.cleanLog(S.log);if(!log.length)return toast('There are no clues to send yet.');share(`Hide and seek: all ${log.length} clues. Open this to replace the clues on your phone.`,link('c',{t:now(),log,bans:S.bans,gone:S.round.gone}))};
+  /* packed small, because Telegram cuts a message at 4,096 characters */
+  act.sendlist=async()=>{const log=Game.cleanLog(S.log).map(e=>{for(const k of['p','p2'])if(e[k])e[k]=e[k].map(v=>+v.toFixed(6));return e});if(!log.length)return toast('There are no clues to send yet.');share(`Hide and seek: all ${log.length} clues. Open this to replace the clues on your phone.`,await listLink({t:now(),log,bans:S.bans,gone:S.round.gone}))};
+  const listLink=async o=>{const g=code().game;if(g)o.g=Game.tag(g);try{return location.origin+location.pathname+'#z='+await Game.zip(o)}catch{return link('c',o)}};
   act.clearclues=()=>sheet(()=>head('Clear all clues?')+`<p>This removes every question and answer from this phone, so the map is clear again. The clock, the rules and the other phone do not change.</p><p class="note">Questions then count as never asked here. Undo is under Clues.</p>${btn('Clear them','clearok','','main')}${btn('Keep them','close')}`);
   act.clearok=()=>{close();save(s=>{s.log=[];s.bans=[];s.thermo=null});toast('Clues cleared on this phone.')};
   act.addhand=()=>{view('q');toast(S.role==='hide'?'Tap the question the seekers asked.':'Tap the question, set where you asked from, then tap "Already asked another way".')};
-  function hash(){if(!app||!/^#[qasc]=/.test(location.hash))return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);take(h)}
+  function hash(){if(!app||!/^#[qascz]=/.test(location.hash))return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);take(h)}
   addEventListener('hashchange',hash);
   act.paste=async()=>{let t=$('#paste')?.value.trim();if(!t)try{t=await navigator.clipboard.readText()}catch{}t?take(t):toast('Paste the link into the box first.')};
 
@@ -322,11 +354,13 @@ const Track=(()=>{
     h+=`<p class="lab">Blocked questions${r.off.length?' <em>house rule</em>':''}</p>${btn(r.off.length?`${r.off.length} blocked`:'Block questions','blocks')}`;
     if(!run)h+=`<div class="row wrap">${btn('Back to the rulebook','rulebook')}${btn('Save as a set','saveset')}</div>`;
     if(S.sets.length)h+=`<p class="lab">Saved sets</p><div class="row wrap">${S.sets.map((s,i)=>btn(esc(s.n),'useset',i,run?'off':'')).join('')}</div>`;
+    h+=`<p class="lab">Messages from this phone</p>${seg('msg',[['text','Text card'],['pic','Picture card']],store.get('msg','text'))}<p class="note">Both show the question or answer in the chat. Try the picture once first: the link must appear under it.</p>`;
     h+=`<p class="lab">Same rules on both phones</p>${btn('Send the rules to the other phone','sendrules','','main')}<p class="note">Sends the rules, the border, the place lists and the round's start time.</p></section>`;
     h+=`<section class="category"><div class="cat-title">Places that count</div><p class="note">From OpenStreetMap, so it can differ from your map app. Untick what does not count before you start.</p><div class="row wrap">${Object.keys(PLACE).filter(c=>c!=='rail').map(c=>btn(`${PLACE[c][0].toUpperCase()+PLACE[c].slice(1)} <i>${W?W.lists[c].length:''}</i>`,'places',c)).join('')}</div></section>`;
     return h;
   }
   act.role=v=>{if(v!==S.role)unlock(`Enter it to switch this phone to ${v==='hide'?'hiding':'seeking'}.`,()=>save(s=>s.role=v))};
+  act.msg=v=>{store.set('msg',v);render()};
   act.start=()=>{const n=S.log.length;save(s=>Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{t0:now(),pauses:[],gone:[]}}));toast('The hiding period has started.'+(n?' Earlier questions are cleared; Undo is under Clues.':''))};
   act.shift=m=>save(s=>s.round.t0+=+m*6e4);
   act.pause=()=>save(s=>s.round.pauses.push({a:now(),b:null}));
