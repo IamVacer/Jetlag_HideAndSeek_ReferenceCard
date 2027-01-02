@@ -77,6 +77,8 @@ const Track=(()=>{
   /* ---------- asking (seekers) ---------- */
   const COAST='<p class="note">Book rule: water that is less than 2 km wide on its way to the sea is not a coastline. The app counts every shore, the Johor Strait included, so agree this first.</p>';
   const qname=q=>`${CATS[Q[q].cat].n}: ${NAMES[q]}`;
+  /* time to answer and the hider's cards, with repeats, house rules and the chalice counted in */
+  const terms=(q,n)=>`<p class="terms"><b>${Game.limit({q},S.rules)/6e4} min</b> to answer<br>Hider: <b>${Game.reward({q,n,s:'open'},S.rules,[],S.chalice).replace(/\.$/,'')}</b></p>`;
   let D=null; // the question being prepared
   function tile(q){
     if(S.role!=='hide'&&S.rules.off.includes(q)&&open()?.q!==q)return sheet(()=>head(qname(q),CATS[Q[q].cat].c)+'<p>The house rules block this question. Change that under Round.</p>');
@@ -93,7 +95,7 @@ const Track=(()=>{
     if(!W)return head('Loading')+'<p>The map is still loading.</p>';
     const q=Q[D.q],k=q.kind,e=handQ(),names=[...W.stations].sort((a,b)=>a.n<b.n?-1:1).map(s=>[s.n,s.n]),m=D.p&&k==='place'?W.mine({q:q.id,p:D.p,near:D.near}):{};
     const spotBox=(key,label)=>{const v=D[key+'n'];return`<label class="f">${label} ${sel('h-'+key,[['',D[key]&&!v?'Picked on the map':'Choose a station'],...names],v||'')}</label>${btn('Or pick it on the map','pickhand',key)}`};
-    let h=head(qname(q.id),CATS[q.cat].c)+'<p>You are hiding, so the seekers ask this one. Open their link, or paste it under Clues.</p><p class="note">No link? Talk to them, then fill in what they asked. It is saved on this phone only.</p>';
+    let h=head(qname(q.id),CATS[q.cat].c)+terms(q.id,cost(q.id))+'<p>You are hiding, so the seekers ask this one. Open their link, or paste it under Clues.</p><p class="note">No link? Talk to them, then fill in what they asked. It is saved on this phone only.</p>';
     if(q.id==='r-x')h+=`<label class="f">Distance in metres <input id="d-r" data-in="d-r" type="number" inputmode="numeric" min="50" max="200000" value="${D.r||''}"></label>`;
     if(k==='line')h+=`<label class="f">The line they are riding ${sel('d-line',[['','Choose'],...Object.entries(LINES)],D.line||'')}</label>`;
     if(k==='name')h+=`<label class="f">Their nearest station ${sel('d-st',[['','Choose'],...names],D.st||'')}</label>`;
@@ -116,6 +118,7 @@ const Track=(()=>{
     const q=Q[D.q],k=q.kind,e=draft(),m=e.p?W.mine(e):{},was=D.redo&&S.log.find(x=>x.u===D.redo),n=was?was.n||1:cost(q.id),ban=S.bans.includes(q.id);let h=head(`${CATS[q.cat].n}: ${q.id==='r-x'?'choose':NAMES[q.id]}`,CATS[q.cat].c);
     if(S.rules.off.includes(q.id))return h+'<p>The house rules block this question.</p>';
     if(ban)return h+`<p>A curse has banned this question.</p>${btn('Lift the ban','ban',q.id)}`;
+    h+=terms(q.id,n);
     if(was)h+=`<p class="warn">This replaces the question you sent at ${at(was.t)}, on both phones. It does not cost extra.</p>`;
     if(clock().phase==='hiding')h+='<p class="warn">The hiding period is still running. Questions start after it.</p>';
     if(S.round.pauses.some(p=>p.b==null))h+='<p class="warn">The clock is paused.</p>';
@@ -233,7 +236,7 @@ const Track=(()=>{
   function answerBody(){
     if(!W)return head('Loading')+'<p>The map is still loading.</p>';
     const e=I,q=Q[e.q],c=CATS[q.cat],st=myStation(),byStation=e.m==='station',h0=byStation?st&&{ll:st.ll,acc:0}:here();
-    let h=head(name(e),c.c)+`<div class="ask">${esc(text(e))}</div><p>Asked at ${at(e.t)}. <b data-tick="in"></b>${e.p?` ${btn('See the seekers on the map','see','','link')}`:''}</p>`;
+    let h=head(name(e),c.c)+`<div class="ask">${esc(text(e))}</div><p>Asked at ${at(e.t)}. <b data-tick="in"></b>${e.p?` ${btn('See the seekers on the map','see','','link')}`:''}</p>${terms(e.q,e.n)}`;
     if(e.swap)h+='<p class="warn">The seekers took back a question you had answered. If you drew cards for it, do not draw again for this one.</p>';
     if(S.rules.off.includes(q.id))h+='<p class="warn">Your house rules block this question. You can ignore it.</p>';
     if(e.n>1)h+=`<p class="note">Asked ${e.n} times now, so you draw ${e.n} times.</p>`;
