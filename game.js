@@ -144,7 +144,14 @@ const Game=(()=>{
   const times=(log,q)=>log.filter(e=>e.q===q).length;
   const limit=(e,rules)=>(Q[e.q].cat==='photos'?rules.photo:rules.ans)*6e4;
   const over=(ps,a,b,now)=>ps.reduce((n,p)=>n+Math.max(0,Math.min(b,p.b??now)-Math.max(a,p.a)),0);
-  const due=(e,rules,ps=[],now=Date.now())=>{let d=e.t+limit(e,rules);for(const p of[...ps].sort((x,y)=>x.a-y.a))if(p.a<d&&(p.b??now)>e.t)d+=(p.b??now)-Math.max(p.a,e.t);return d};
+  const stretch=(t,ms,ps=[],now=Date.now())=>{let d=t+ms;for(const p of[...ps].sort((x,y)=>x.a-y.a))if(p.a<d&&(p.b??now)>t)d+=(p.b??now)-Math.max(p.a,t);return d}; // pauses push the end back
+  const due=(e,rules,ps=[],now=Date.now())=>stretch(e.t,limit(e,rules),ps,now);
+
+  /* ---------- curses: the card says what it does and for how long; these are short reminders from the rulebook's notes ---------- */
+  const CURSES={'Bird Guide':'Keep the bird in frame for the whole video. Try as often as you like.','Bridge Troll':'Every seeker must be under a bridge when asking the next question.','Cairn':'The rocks must be found, not bought.','Distant Cuisine':'The restaurant must name one country or region, not several.','Drained Brain':'The questions picked cannot be asked again at any price. The one just asked cannot be picked.','Egg Partner':'Any crack counts as broken. The egg counts as a seeker for other curses.','Endless Tumble':'The die must land cleanly on one side. A lost die does not count.',"Gambler's Feet":'One six-sided die. Make up for extra steps, unless they were for safety.','Hidden Hangman':'A real five-letter word. If the hider takes over 30 seconds to reply, the curse is cleared.','Impressionable Consumer':'Anything that promotes a product or a place counts as an advert. Public parks do not.','Jammed Door':'Roll two dice at each doorway once you can see it. Doors inside the same building do not count.','Labyrinth':'The maze must be solvable. No internet while drawing it.','Lemon Phylactery':'A real lemon, always touching skin or clothes. Tell the hider at once if it falls.','Luxury Car':'If the exact model or year is unclear, agree on one.','Mediocre Travel Agent':'Any object can be the souvenir. Have it with you when the hider is found.','Overflowing Chalice':'Every answer draws one extra card. The app adds it while this is active.','Ransom Note':'Use letters you find, not ones you print. Short forms such as "2" are fine.','Right Turn':'Street crossings only, not indoors.','Spotty Memory':'Give each category a die number first. In a small game, a 6 means roll again.','Unguided Tourist':'The structure cannot be part of a road, kerb or pavement.','Urban Explorer':'No asking from trains, platforms or station buildings. Questions already asked still get answers.','U-Turn':'The next station is the next one your train stops at.','Water Weight':'Drinks you already had do not count. Tell the hider at once if the liquid is left behind.','Zoologist':'The animal must be wild, and clear in the photo.'};
+  const STOPS={ask:'No questions until it is cleared',ride:'No trains until it is cleared',both:'No questions and no trains until it is cleared'};
+  const curseEnd=(c,ps,now)=>c.min?stretch(c.t,c.min*6e4,ps,now):null;
+  const cursed=(c,ps,now=Date.now())=>!c.done&&(!c.min||curseEnd(c,ps,now)>now);
   const late=(e,rules,ps,now=Date.now())=>(e.ta??now)>due(e,rules,ps,now);
   function reward(e,rules,ps,extra=0){
     if(e.s==='veto')return'No cards: vetoed.';if(e.s==='done'&&late(e,rules,ps))return'No cards: answered late.';
@@ -188,6 +195,13 @@ const Game=(()=>{
     if(!o||!okId(o.u)||!okT(o.ta)||!['done','veto','random'].includes(o.s))return null;
     if(o.s==='done'&&!(okS(o.a,30)))return null;return{u:o.u,s:o.s,ta:o.ta,...(o.s==='done'&&{a:o.a}),...(okS(o.an)&&{an:o.an})};
   }
+  /* a curse, or the hider's Move, from the other phone */
+  const mins=v=>Number.isFinite(v)&&v>0&&v<=600?v:undefined;
+  function cleanK(o){
+    if(!o||!okId(o.u)||!okT(o.t)||!okS(o.n,40))return null;const c={u:o.u,n:o.n,t:o.t},b=Array.isArray(o.b)?[...new Set(o.b.filter(q=>Object.hasOwn(Q,q)))].slice(0,10):[];
+    if(mins(o.min))c.min=o.min;if(Object.hasOwn(STOPS,o.stop??''))c.stop=o.stop;if(b.length)c.b=b;if(okT(o.done))c.done=o.done;if(mins(o.bonus))c.bonus=o.bonus;return c;
+  }
+  const cleanMove=(o,names)=>o&&okT(o.t)&&names.includes(o.mv)?{mv:o.mv,t:o.t,...(mins(o.min)&&{min:o.min})}:null;
   /* a whole clue list, going out or coming in: only fields we know, one entry per question, nothing half answered */
   function cleanLog(l){
     if(!Array.isArray(l))return[];const seen=new Set(),out=[];
@@ -208,6 +222,6 @@ const Game=(()=>{
     const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,1000);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanK,cleanMove,CURSES,STOPS,curseEnd,cursed,stretch,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
 })();
 if(typeof module!=='undefined')module.exports=Game;

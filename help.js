@@ -87,7 +87,9 @@ const Help=(()=>{
       ['#round [data-do=shift]','Started 1 min earlier / later','Corrects the start time, so both phones show the same clock.'],
       ['#round [data-do=pause],#round [data-do=resume]','Pause / Carry on','Stops and restarts the clock. Tap it on both phones.'],
       ['#round [data-do=endgame]','End game has begun','Tap it on both phones when the seekers are in the hiding zone and off transit. The hider then stays put.'],
-      ['#round [data-do=move]','Hider plays Move','Stops the clock, clears the shading and rules out the old station. Tap it on both phones.'],
+      ['#round [data-do=move]','Hider plays Move','Stops the clock, clears the shading and rules out the old station. It sends a link, so the other phone does the same. Type the time on the card and both phones carry on by themselves.'],
+      ['#round [data-do=curse]','Log a curse','Pick the curse, its time limit, and whether it stops questions or trains. The link puts it on the other phone. If it stops questions, asking is locked until it is over.'],
+      ['#round [data-do=cursesee]','A curse in the list','Shows what it does and the time left. Tap it to say it is over, or to note minutes the hider won.'],
       ['#round [data-do=found]','Found the hider','Ends the round. Tap it on both phones, add the time bonus cards and save the run. Each phone then swaps sides for the next round.'],
       ['#round [data-do=cancel]','Cancel this round','Clears the clock. Undo is under Clues.'],
       ['#round .f.check','Overflowing Chalice','Tick it while that curse is active: one extra card on every draw.'],
@@ -119,7 +121,7 @@ const Help=(()=>{
   let tab='now',back=null;
   const page=()=>{
     let h=head('Help')+`<div class="htabs">${Object.entries(TABS).map(([k,t])=>`<button data-do="helptab" data-x="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}</div>`;
-    if(tab==='now'){const[t,l]=now();h+=`<h3>${t}</h3><ol class="steps">${l.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">This changes as the round goes on. Pause, Move, end game and Found must be tapped on both phones.</p>`}
+    if(tab==='now'){const[t,l]=now();h+=`<h3>${t}</h3><ol class="steps">${l.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">This changes as the round goes on. Pause, end game and Found must be tapped on both phones.</p>`}
     else h+=`<dl class="what">${LIST[tab].map(([,n,t])=>`<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>`+(tab==='rules'?'<p class="note">Our short version. The <a href="https://www.lifack.ch/docs/quick_start_guide/" target="_blank" rel="noopener">full rulebook</a> is online, in miles. Your physical book decides any dispute.</p>':'');
     if(back)return h+btn('Back','helpback','','main');
     return h+btn('Tap a button to see what it does','point','','main')+`<div class="row">${btn('Seeker tour','tour','seek')}${btn('Hider tour','tour','hide')}</div>`;
@@ -171,11 +173,11 @@ const Help=(()=>{
       ['q','[data-q=r-500]','Ask a question','Tap a question, set your position, then "Send to the hider". It goes as a link in your chat app. One question at a time.'],
       ['clues','#paste','Get the answer','Tap the link the hider sends back. If it opens in the wrong browser, copy it and paste it here.'],
       ['map','#left','See what is left','Each answer darkens the map and lowers this count. Tap it for the list of stations.'],
-      ['round','#round [data-do=endgame],#round [data-do=found],#round [data-tick=clock]','Finish the round','During a round, "End game has begun" and "Found the hider" appear here. Pause, Move, end game and Found must be tapped on both phones.']],
+      ['round','#round [data-do=endgame],#round [data-do=found],#round [data-tick=clock]','Finish the round','During a round, "End game has begun" and "Found the hider" appear here. Pause, end game and Found must be tapped on both phones.']],
     hide:[...START,
       ['map','#map','Choose your station','Once you get there, tap the station on the map, then "Hide here". The seekers never receive it.'],
       ['clues','#paste','Answer a question','Tap the link the seekers send. Tap "Use GPS", check the answer, then tap the red Send button. If the link opens in the wrong browser, paste it here.'],
-      ['round','#round [data-do=move],#round [data-tick=clock]','Move and pause','During a round, Pause and "Hider plays Move" appear here. Tap them on both phones.']]};
+      ['round','#round [data-do=move],#round [data-tick=clock]','Move and pause','During a round, Pause, "Hider plays Move" and "Log a curse" appear here. Tap Pause on both phones; the other two send a link.']]};
   const END=[null,'#btn-help','Help is always here','Tap ? at any time to see what to do now and what each button does. Your game keeps running.'];
   function step(){
     const[v,s,t,x]=steps[i],last=i===steps.length-1;if(v)view(v);target=s;

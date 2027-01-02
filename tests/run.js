@@ -95,6 +95,14 @@ test('a whole clue list: survives the trip, and nothing private or broken comes 
   assert.deepEqual(Game.cleanLog(out),out);
   const bad=x=>assert.deepEqual(Game.cleanLog([{...log[0],...x}]),[]);bad({p:undefined});bad({a:'closer'});bad({a:undefined});bad({s:'random'});bad({ta:null});bad({q:'nope'});
   assert.equal(Game.cleanLog([log[0],log[0]]).length,1);assert.deepEqual(Game.cleanLog('x'),[]);assert.deepEqual(Game.cleanLog([null]),[])});
+test('curses: time limits stretch with a pause, and links carry only known fields',()=>{
+  const c={u:'aaaa1',n:'Bridge Troll',t:T0,min:10};assert.ok(Game.cursed(c,[],T0+9*M));assert.ok(!Game.cursed(c,[],T0+11*M));
+  assert.ok(Game.cursed(c,[{a:T0+2*M,b:T0+7*M}],T0+14*M));assert.ok(!Game.cursed(c,[{a:T0+2*M,b:T0+7*M}],T0+16*M));
+  assert.ok(Game.cursed({...c,min:undefined},[],T0+999*M));assert.ok(!Game.cursed({...c,min:undefined,done:T0+1},[],T0+2));
+  assert.deepEqual(Game.cleanK({...c,stop:'both',b:['m-park','nope'],bonus:5,station:'Bishan'}),{...c,stop:'both',b:['m-park'],bonus:5});
+  assert.deepEqual(Game.cleanK({...c,stop:'x',min:-1,bonus:1e9}),{u:'aaaa1',n:'Bridge Troll',t:T0});assert.equal(Game.cleanK({...c,u:'<b>'}),null);
+  assert.deepEqual(Game.cleanMove({mv:'A',t:T0,min:20,to:'B'},['A']),{mv:'A',t:T0,min:20});assert.equal(Game.cleanMove({mv:'Z',t:T0},['A']),null);
+  assert.equal(Object.keys(Game.CURSES).length,24)});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
 test('blocked questions travel with the rules; links from another game are refused',()=>{
