@@ -3,9 +3,30 @@
    One list feeds all of them. After renaming a button in track.js or index.html, check its line here. */
 const Help=(()=>{
   const {sheet,close,act,btn,head,current,state}=Track.ui;
-  const TABS={now:'Right now',map:'Map',q:'Questions',ask:'Asking',answer:'Answering',clues:'Clues',round:'Round'};
+  const TABS={now:'Right now',rules:'Rules',map:'Map',q:'Questions',ask:'Asking',answer:'Answering',clues:'Clues',round:'Round'};
   /* [selector on the page or null, name on the button, what it does] */
   const LIST={
+    /* the rulebook in our own words, metric. Distances were checked against the metric book */
+    rules:[
+      [null,'The game in short','One player hides near a station. The other looks for them by asking questions. Every answer earns the hider cards. When the hider is found, you swap. The longest single run wins; runs are never added up.'],
+      [null,'Before you start','Agree the map, the trains that count, and areas to avoid. Both use the same map app. The hider takes the hider deck, the seeker takes the question book, and each keeps two dice. The seeker shares their live location with the hider.'],
+      [null,'Hiding period','30 minutes in a small game, 60 in a medium one. The hider travels on foot or by the agreed transit. Wherever they are when time runs out becomes their hiding zone.'],
+      [null,'Hiding zone','A circle of 500 m around one station. The hider may walk anywhere inside it until the end game, and may not leave it.'],
+      [null,'Asking','One question at a time. The hider must answer truthfully within 5 minutes, or 10 for a photo. A late answer stops the hider\'s clock and earns no cards. Internet research is fine, but Google Street View is not.'],
+      [null,'Asking again','The same question costs double the second time and triple the third. The hider draws and keeps once for each time, not all in one go.'],
+      [null,'Nothing on the map','A place outside the game border does not exist. If there is none inside it, the answer is null. It still counts as asked and the hider still draws.'],
+      [null,'Measuring distances','Straight line, to the icon on the map and not the edge of the place. On Google Maps a place counts if it has 5 reviews or more, unless you both agree otherwise.'],
+      [null,'Cards for each answer','Matching and measuring: draw 3, keep 1. Radar and thermometer: draw 2, keep 1. Tentacles (medium only): draw 4, keep 2. Photos: draw 1. The hand limit is 6 cards.'],
+      [null,'Time bonus cards','They only count if they are still in the hider\'s hand when found. Use the value for your game size.'],
+      [null,'Veto and Randomize','Veto: no answer and no cards, but the question counts as asked. Randomize: chance picks another unasked question from the same category, and the first one stays unasked.'],
+      [null,'Move','The hider throws away their whole hand, names the old station and travels to a new one. The time allowed is on the card. The clock stops, and the seeker stays put and asks nothing. Not allowed in the end game.'],
+      [null,'Curses','Pay the cost on the card first. Only one curse at a time may stop the seeker from asking or riding. The seeker says when a curse is cleared.'],
+      [null,'End game','It starts when the seeker is inside the hiding zone and off transit. The hider stops where they are and stays there. They may say they cannot answer if a photo would mean moving, and still draw.'],
+      [null,'Hiding spot','Open to the public during all game hours, and within 3 m of a path or road on the map app. No homes or toilet stalls; avoid shops, where you could be asked to leave.'],
+      [null,'Found','The seeker is within 2 m and has spotted the hider. The clock stops and the time bonus cards in hand are added.'],
+      [null,'Next round','Up to 10 minutes to plan. Shuffle all cards back, swap the deck and the question book, and switch location sharing over. Start from the last hiding spot.'],
+      [null,'Pausing','Pause whenever safety or comfort needs it. All timers stop, and both start again from the same spots.'],
+      [null,'Our differences from the book','Air bases and airfields count as airports. The Johor Strait counts as coastline. Other changes are marked "house rule" under Round.']],
     map:[
       ['#strip','Bar under the tabs','The question waiting for an answer, or the round clock. Tap it to open that question or the clock.'],
       ['[data-layer=shade]','Clue shading','Dark parts of the map are ruled out by the answers so far.'],
@@ -98,7 +119,7 @@ const Help=(()=>{
   const page=()=>{
     let h=head('Help')+`<div class="htabs">${Object.entries(TABS).map(([k,t])=>`<button data-do="helptab" data-x="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}</div>`;
     if(tab==='now'){const[t,l]=now();h+=`<h3>${t}</h3><ol class="steps">${l.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">This changes as the round goes on. Pause, Move, end game and Found must be tapped on both phones.</p>`}
-    else h+=`<dl class="what">${LIST[tab].map(([,n,t])=>`<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>`;
+    else h+=`<dl class="what">${LIST[tab].map(([,n,t])=>`<dt>${n}</dt><dd>${t}</dd>`).join('')}</dl>`+(tab==='rules'?'<p class="note">Our short version. The <a href="https://www.lifack.ch/docs/quick_start_guide/" target="_blank" rel="noopener">full rulebook</a> is online, in miles. Your physical book decides any dispute.</p>':'');
     if(back)return h+btn('Back','helpback','','main');
     return h+btn('Tap a button to see what it does','point','','main')+`<div class="row">${btn('Seeker tour','tour','seek')}${btn('Hider tour','tour','hide')}</div>`;
   };
