@@ -117,6 +117,13 @@ test('curse cards: all 24 know what they do, in both sizes, with nothing left to
   for(const[n,f]of Object.entries(Game.FX)){for(const i of[0,1,null]){const t=Game.curseText(n,i);assert.ok(t.length>20&&!/[{}]|undefined/.test(t),n+': '+t)}assert.ok(f.cost,n);assert.ok(!f.stop||Game.STOPS[f.stop],n);assert.equal(!!f.bonus,!!f.why,n);
     for(const k of['min','bonus'])if(f[k])assert.ok(f.v.some(v=>v+''===f[k]+''),n+': the text and the number differ')}
   assert.match(Game.curseText('Egg Partner',0),/wins 30 min/);assert.match(Game.curseText('Egg Partner',1),/wins 45 min/);assert.match(Game.curseText('Egg Partner'),/30 min \(small\) or 45 min \(medium\)/)});
+test('setting the clock: both phones land on the same time, forwards, backwards, paused and running',()=>{
+  const r=Game.base('small'),a={t0:T0,pauses:[{a:T0+50*M,b:T0+70*M,why:'move'}],gone:['A']},b={t0:T0+3*M,pauses:[{a:T0+55*M,b:null}],gone:[]},at=T0+200*M,want=Game.clockMs('2:28:21'),late=ent('r-500','no',{t:T0+80*M,ta:T0+95*M});
+  assert.equal(want,8901e3);assert.equal(Game.clockMs('2;28:21'),want);assert.equal(Game.clockMs('2:28'),888e4);assert.equal(Game.clockMs('abc'),null);assert.equal(Game.clockMs('2:75'),null);
+  for(const v of[want,10*M])for(const p of[false,true]){const x=Game.setClock(a,[late],r,v,p,at),y=Game.setClock(b,[],r,v,p,at+5000);
+    for(const[z,l,t]of[[x,[late],at],[y,[],at+5000]]){assert.equal(Game.clock(z,l,r,t).run,v);assert.equal(Game.clock(z,l,r,t).open,p);assert.equal(Game.clock(z,l,r,t+9*M).run,p?v:v+9*M)}}
+  assert.equal(a.pauses.length,1);assert.deepEqual(Game.setClock(a,[],r,want,false,at).gone,['A']);
+  assert.equal(Game.cleanClock({clk:-1,t:T0}),null);assert.deepEqual(Game.cleanClock({clk:5,t:T0,p:1,station:'x'}),{clk:5,t:T0,p:true})});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
 test('blocked questions travel with the rules; links from another game are refused',()=>{

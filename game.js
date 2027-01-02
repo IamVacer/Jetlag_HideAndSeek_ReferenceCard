@@ -191,6 +191,14 @@ const Game=(()=>{
     if(e.s==='veto')return'No cards: vetoed.';if(e.s==='done'&&late(e,rules,ps))return'No cards: answered late.';
     const[d,k]=CATS[Q[e.q].cat].draw,n=e.n||1;return`Draw ${d+extra}, keep ${k}${n===1?'':n===2?', then the same again':`, ${n} times over`}.`;
   }
+  /* put the clock at `run` at the moment `now`, paused or running. Both phones use this, so they end up the same */
+  function setClock(round,log,rules,run,paused,now){
+    const r={...round,pauses:round.pauses.map(p=>({...p}))},open=r.pauses.some(p=>p.b==null);
+    if(paused&&!open)r.pauses.push({a:now,b:null});if(!paused)r.pauses.forEach(p=>{if(p.b==null)p.b=now});
+    r.adj=0;r.adj=run-clock(r,log,rules,now).run;return r;
+  }
+  const clockMs=s=>{const m=/^\s*(\d{1,2})[:;.](\d{1,2})(?:[:;.](\d{1,2}))?\s*$/.exec(s||'');return m&&+m[2]<60&&+(m[3]||0)<60?(m[1]*3600+m[2]*60+ +(m[3]||0))*1e3:null}; // 2:28:21 or 2:28
+  const cleanClock=o=>o&&okT(o.t)&&Number.isFinite(o.clk)&&o.clk>=0&&o.clk<864e5?{clk:o.clk,t:o.t,p:!!o.p}:null;
   /* the hider's clock. Time stands still while paused and while an answer is late */
   function clock(round,log,rules,now=Date.now()){
     if(!round?.t0)return{phase:'setup',run:0,left:rules.hide*6e4};
@@ -202,7 +210,7 @@ const Game=(()=>{
     for(const e of log){const d=due(e,rules,ps,now),t=e.ta??end;if(t>d){cut.push([d,t]);if(e.ta==null)waiting=true}}
     let run=Math.max(0,end-at),c=at;
     for(const[a,b]of cut.map(([a,b])=>[Math.max(a,at),Math.min(b,end)]).filter(([a,b])=>b>a).sort((x,y)=>x[0]-y[0])){const s=Math.max(a,c);if(b>s){run-=b-s;c=b}}
-    return{phase:round.found?'found':round.end?'end':'seeking',run,at,open,waiting};
+    return{phase:round.found?'found':round.end?'end':'seeking',run:Math.max(0,run+(round.adj||0)),at,open,waiting}; // adj: the clock was set by hand
   }
   const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
 
@@ -256,6 +264,6 @@ const Game=(()=>{
     const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,1000);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanK,cleanMove,CURSES,FX,curseText,POWERS,STOPS,curseEnd,cursed,stretch,clockTime,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanK,cleanMove,setClock,clockMs,cleanClock,CURSES,FX,curseText,POWERS,STOPS,curseEnd,cursed,stretch,clockTime,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
 })();
 if(typeof module!=='undefined')module.exports=Game;

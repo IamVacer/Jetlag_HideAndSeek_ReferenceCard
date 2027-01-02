@@ -362,6 +362,11 @@ const Track=(()=>{
   function takeCurse(o){
     if(!W)return toast('The map is still loading. Try again in a moment.');
     if(!running())return sheet(()=>head('No round is running')+'<p>Start the round on this phone first, or open the rules link from the other phone. Then open this link again.</p>');
+    if('clk' in o){const v=Game.cleanClock(o);if(!v)return toast('That clock link is damaged. Ask for it again.');
+      if(v.t<S.round.t0)return toast('That clock is from an earlier round.');
+      const then=()=>v.p?v.clk:v.clk+Math.max(0,now()-v.t);
+      act.clocktake=()=>{close();save(s=>s.round=Game.setClock(s.round,s.log,s.rules,then(),v.p,now()));view('round');toast('Both clocks now match.')};
+      return sheet(()=>head('Set this clock?')+`<p>The other phone shows <b>${hms(then())}</b>${v.p?', paused':', running'}. This one shows ${hms(clock().run)}.</p>${btn('Match the other phone','clocktake','','main')}${btn('Keep mine','close')}`)}
     if(o.mv){const v=Game.cleanMove(o,W.stations.map(s=>s.n));if(!v)return toast('That link is damaged. Ask for it again.');
       if(v.t<S.round.t0-6e5)return toast('That Move is from an earlier round.');
       if(S.round.gone.includes(v.mv))return toast('This Move is already logged here.');
@@ -409,7 +414,7 @@ const Track=(()=>{
     if(c.phase==='setup')h+=`<p class="note">Start it on both phones, or start it here and send the rules.</p>${btn('Start the hiding period','start','','main')}`;
     else if(!S.round.found){
       const p=S.round.pauses.find(p=>p.b==null);
-      h+=`<p class="note" data-tick="why"></p><div class="row wrap">${p?btn(p.why==='move'?'The move is over':'Carry on','resume','','main'):btn('Pause','pause')}${c.phase==='hiding'?btn('Started 1 min earlier','shift','-1')+btn('Started 1 min later','shift','1'):''}${c.phase==='seeking'&&!p?btn('End game has begun','endgame')+btn('Hider plays Move','move'):''}${c.phase==='end'&&!p?btn('Not the end game yet','endgame'):''}</div>${c.phase!=='hiding'?btn('Found the hider','found','','main'):btn('Cancel this round','cancel','','link')}`;
+      h+=`<p class="note" data-tick="why"></p><div class="row wrap">${p?btn(p.why==='move'?'The move is over':'Carry on','resume','','main'):btn('Pause','pause')}${c.phase==='hiding'?btn('Started 1 min earlier','shift','-1')+btn('Started 1 min later','shift','1'):''}${c.phase==='seeking'&&!p?btn('End game has begun','endgame')+btn('Hider plays Move','move'):''}${c.phase==='end'&&!p?btn('Not the end game yet','endgame'):''}</div>${c.phase!=='hiding'?btn('Set both clocks','setclock')+btn('Found the hider','found','','main'):btn('Cancel this round','cancel','','link')}`;
     }
     if(run)h+='<p class="note">Pause, end game and Found do not travel by link: tap them on both phones. Move and curses send a link.</p>';
     h+=`<div class="row"><label class="f check"><input type="checkbox" data-ch="chalice" ${S.chalice?'checked':''}> Overflowing Chalice: one extra card on every draw</label></div></section>`;
@@ -432,6 +437,12 @@ const Track=(()=>{
   act.msg=v=>{store.set('msg',v);render()};
   act.start=()=>{const n=S.log.length;save(s=>Object.assign(s,{log:[],bans:[],thermo:null,chalice:0,round:{t0:now(),pauses:[],gone:[]},curses:[],powers:[]}));toast('The hiding period has started.'+(n?' Earlier questions are cleared; Undo is under Clues.':''))};
   act.shift=m=>save(s=>s.round.t0+=+m*6e4);
+  act.setclock=()=>{const shown=hms(clock().run);sheet(()=>head('Set both clocks')+`<label class="f">Hidden for, as h:mm:ss <input id="ck" inputmode="text" autocomplete="off" value="${shown.split(':').length<3?'0:'+shown:shown}"></label><p class="note">Leave it as it is to send this phone's clock. The link also makes the other phone ${clock().open?'pause, like this one':'run, like this one'}.</p>${btn('Set it and tell the other phone','clockgo',shown,'main')}`)};
+  act.clockgo=shown=>{
+    const typed=$('#ck').value.trim(),same=typed===(shown.split(':').length<3?'0:'+shown:shown),ms=same?clock().run:Game.clockMs(typed);if(ms==null)return toast('Write it as 2:28:21.');
+    const t=now(),p=clock().open;close();save(s=>s.round=Game.setClock(s.round,s.log,s.rules,ms,p,t));toast('Clock set to '+hms(ms)+'.');
+    share([`⏱️ SET THE CLOCK: ${hms(ms)}${p?', PAUSED':''}`,`🕒 Sent ${at(t)}`,'','Tap to match this phone:'].join('\n'),link('k',{clk:ms,t,p:p?1:0}));
+  };
   act.pause=()=>save(s=>s.round.pauses.push({a:now(),b:null}));
   act.resume=()=>save(s=>s.round.pauses.forEach(p=>p.b??=now()));
   act.endgame=()=>save(s=>{s.round.end?delete s.round.end:s.round.end=now()});

@@ -88,6 +88,7 @@ const Help=(()=>{
       ['#round [data-do=shift]','Started 1 min earlier / later','Corrects the start time, so both phones show the same clock.'],
       ['#round [data-do=pause],#round [data-do=resume]','Pause / Carry on','Stops and restarts the clock. Tap it on both phones.'],
       ['#round [data-do=endgame]','End game has begun','Tap it on both phones when the seekers are in the hiding zone and off transit. The hider then stays put.'],
+      ['#round [data-do=setclock]','Set both clocks','Type the right time, or leave it, and send the link. The other phone then shows the same time, and is paused or running like this one.'],
       ['#round [data-do=move]','Hider plays Move','Stops the clock, clears the shading and rules out the old station. It sends a link, so the other phone does the same. Type the time on the card and both phones carry on by themselves.'],
       ['#round [data-do=curse]','Log a curse','Pick the curse. The app knows what it does, how long it lasts and what it stops, and the link puts it on the other phone. If it stops questions, asking is locked until you say they have done it.'],
       ['#round [data-do=cards]','See the full list','Every curse and power-up with a short reminder, and which ones are active or already played. Tap one to log it.'],
