@@ -23,7 +23,10 @@ const Track=(()=>{
   const live=()=>S.log.filter(e=>!e.old),open=()=>live().find(e=>e.s==='open'),running=()=>!!S.round.t0&&!S.round.found;
   const clock=()=>Game.clock(S.round,S.log,S.rules,now()),mode=()=>S.rules.loc==='station'&&!S.round.end?'station':'gps';
   const cost=q=>Game.times(S.log,q)+1;
-  const curses=()=>S.curses.filter(c=>Game.cursed(c,S.round.pauses)),halt=()=>curses().find(c=>['ask','both'].includes(c.stop)),chalice=()=>S.chalice||curses().some(c=>c.n==='Overflowing Chalice')?1:0;
+  const big=()=>S.rules.size==='medium'?1:0,asked=c=>S.log.filter(e=>e.t>c.t),
+    spent=c=>{const n=Game.FX[c.n]?.next;return!!n&&asked(c).length>=n},curses=()=>S.curses.filter(c=>Game.cursed(c,S.round.pauses)&&!spent(c)),what=n=>Game.curseText(n,big())||'Follow what the card says.',halt=()=>curses().find(c=>['ask','both'].includes(c.stop)),
+    /* the extra card: for the three questions asked after the Chalice was played */
+    chalice=e=>S.chalice||S.curses.some(c=>c.n==='Overflowing Chalice'&&(e?e.t>c.t&&(!c.done||e.t<c.done):!c.done)&&asked(c).filter(x=>x.u!==e?.u&&(!e||x.t<e.t)).length<3)?1:0;
 
   /* ---------- codes: one game code shared by both phones, one player code for this phone's owner ---------- */
   const code=()=>({game:'',player:'',...store.get('code',{})});
@@ -123,7 +126,7 @@ const Track=(()=>{
     if(was)h+=`<p class="warn">This replaces the question you sent at ${at(was.t)}, on both phones. It does not cost extra.</p>`;
     if(clock().phase==='hiding')h+='<p class="warn">The hiding period is still running. Questions start after it.</p>';
     if(S.round.pauses.some(p=>p.b==null))h+='<p class="warn">The clock is paused.</p>';
-    h+=curses().map(c=>`<p class="warn"><b>Curse: ${esc(c.n)}.</b> ${c.stop?Game.STOPS[c.stop]+'.':esc(Game.CURSES[c.n]||'Check the card.')} ${btn('Open it','cursesee',c.u,'link')}</p>`).join('');
+    h+=curses().map(c=>`<p class="warn"><b>Curse: ${esc(c.n)}.</b> ${c.stop?Game.STOPS[c.stop]+'. ':''}${esc(what(c.n))} ${btn('Open it','cursesee',c.u,'link')}</p>`).join('');
     if(n>1&&!was)h+=`<p class="warn">Asked ${n===2?'once':n-1+' times'} already, so it now costs ${n===2?'double':n===3?'triple':n+' times as much'}.</p>`;
     if(k==='thermo'&&!e.p)return h+`<p>Start here, travel at least ${km(q.x)} in a straight line, then ask.</p>${whereBox()}${btn('Start the thermometer here','thermo',q.id,'main'+(here()?'':' off'))}`;
     if(q.id==='r-x')h+=`<label class="f">Distance in metres <input id="d-r" data-in="d-r" type="number" inputmode="numeric" min="50" max="200000" value="${D.r||''}"></label>`;
@@ -166,7 +169,7 @@ const Track=(()=>{
   function facts(e,changed){
     const ans=e.s!=='open',l=[ans?`Asked ${at(e.t)}, answered ${at(e.ta)}`:`Asked ${at(e.t)}, answer within ${Game.limit(e,S.rules)/6e4} min`];
     if(!ans&&e.n>1)l.push(`Asked ${e.n} times, so it costs ${e.n} times as much`);
-    if(ans&&e.s!=='random')l.push(changed?'Answer changed. No new cards.':'Hider: '+Game.reward(e,S.rules,S.round.pauses,chalice()));
+    if(ans&&e.s!=='random')l.push(changed?'Answer changed. No new cards.':'Hider: '+Game.reward(e,S.rules,S.round.pauses,chalice(e)));
     return l;
   }
   const card=(e,changed)=>{const ans=e.s!=='open',[when,...more]=facts(e,changed);return[`${MARK[Q[e.q].cat]} ${name(e).toUpperCase()}`,`❓ ${text(e)}`,...(ans?[`➡️ ${reply(e).toUpperCase()}`]:[]),`🕒 ${when}`,...more.map(x=>`🃏 ${x}`),'',ans?'Tap to log the answer:':'Tap to answer:'].join('\n')};
@@ -203,7 +206,7 @@ const Track=(()=>{
       const e=S.log.find(e=>e.u===u);if(!e||!W)return'<p>Gone.</p>';const q=Q[e.q],c=CATS[q.cat],m=e.p?W.mine(e):{};let h=head(name(e),c.c)+`<div class="ask">${esc(text(e))}</div>`;
       if(S.role==='hide'&&e.s==='open')return h+`<p>Asked at ${at(e.t)}. Not answered on this phone.</p>${btn('Answer it','reanswer',u,'main')}${btn('Remove this question','drop',u,'link')}${btn('What do these buttons do?','help','answer','link')}`;
       if(S.role==='hide')h+=`<p>You answered: <b>${esc(Game.said(e,W))}</b></p>${btn('Change my answer','reanswer',u,'main')}${e.hand?'':btn('Send the answer again','resendans',u)}`;
-      else if(e.s==='open')h+=`<p>Asked at ${at(e.t)}. <b data-tick="due" data-u="${u}"></b></p>`;else h+=`<p>Answer: <b>${esc(Game.said(e,W))}</b>. ${esc(Game.reward(e,S.rules,S.round.pauses,chalice()))}</p>`;
+      else if(e.s==='open')h+=`<p>Asked at ${at(e.t)}. <b data-tick="due" data-u="${u}"></b></p>`;else h+=`<p>Answer: <b>${esc(Game.said(e,W))}</b>. ${esc(Game.reward(e,S.rules,S.round.pauses,chalice(e)))}</p>`;
       h+=`<p class="note">${e.s==='open'?'What did the hider say?':'Wrong, and you have talked about it? Tap the right answer. It changes this phone only.'}</p><div class="row wrap">`;
       const mark=a=>e.s==='done'&&e.a===a?'on':'';
       if(q.kind==='tent')h+=(m.list||[]).map(p=>btn(esc(p.n),'answer',u+'|'+p.k,mark(p.k))).join('')+btn('Not within reach','answer',u+'|out',mark('out'));
@@ -264,7 +267,7 @@ const Track=(()=>{
     const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=e.sendAt>now()?e.sendAt:prev?.ta<=now()?prev.ta:now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
     save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});else st.powers.push({n:'Randomize',t:ta});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
     const done={...e,...ans};close();if(!e.hand)sendAnswer(done,prev?.s==='done');
-    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,chalice()))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.sendAt>now()?`<p>In your chat, schedule the message for <b>${at(e.sendAt)}</b>. It already says you answered then.</p>`:''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
+    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,chalice(done)))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.sendAt>now()?`<p>In your chat, schedule the message for <b>${at(e.sendAt)}</b>. It already says you answered then.</p>`:''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
     act.again=()=>sendAnswer(done,prev?.s==='done');
   };
   act.reanswer=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{a,an,ta,s,x,swap,sendAt,...q}=e;if(ta>now())q.sendAt=ta;incoming(q)};
@@ -322,30 +325,37 @@ const Track=(()=>{
     const two=C.stop&&curses().some(c=>c.stop);
     let h=head('Log a curse')+`<label class="f">Which curse ${sel('cu-n',[['','Choose'],...Object.keys(Game.CURSES).map(n=>[n,n]),['Our own curse','Our own curse']],C.n)}</label>`;
     if(!C.n)return h;
-    h+=`<p class="note">${esc(Game.CURSES[C.n]||'Follow what you wrote on the card.')} The card has the full text and its price.</p>`;
-    if(C.n==='Drained Brain')return h+'<p>Tick the questions it bans.</p>'+Object.keys(ORDER).map(c=>{const l=inSize(c).filter(q=>!S.bans.includes(q));return l.length?ticks(c,l,C.b,'cu-b'):''}).join('')+btn('Log it and tell the other phone','cursego','','main'+(C.b.length?'':' off'));
-    h+=`<label class="f num"><span>Time limit, if the card has one</span><input id="cu-min" data-ch="cu-min" type="number" inputmode="numeric" min="1" max="600" value="${C.min||''}"> min</label><label class="f">Until it is cleared, the seekers ${sel('cu-stop',[['','may ask and ride'],['ask','may not ask questions'],['ride','may not take trains'],['both','may not ask or take trains']],C.stop)}</label>`;
+    const fx=Game.FX[C.n],late=fx?.noEnd&&clock().phase==='end';
+    if(fx)h+=`<p>${esc(what(C.n))}</p><p class="terms"><b>Price:</b> ${esc(fx.cost)}${C.stop?`<br><b>${Game.STOPS[C.stop]}</b>`:''}${C.min?`<br>Lasts <b>${C.min} min</b>`:''}</p>`;
+    if(Game.CURSES[C.n])h+=`<p class="note">${esc(Game.CURSES[C.n])}</p>`;
+    if(late)h+='<p class="warn">This curse cannot be played in the end game.</p>';
+    if(C.n==='Drained Brain')return h+`<p>Tick the three questions, each from a different category. <b>${C.b.length} ticked.</b></p>`+Object.keys(ORDER).map(c=>{const l=inSize(c).filter(q=>!S.bans.includes(q));return l.length?ticks(c,l,C.b,'cu-b'):''}).join('')+btn('Log it and tell the other phone','cursego','','main'+(C.b.length?'':' off'));
+    if(!fx||C.edit)h+=`<label class="f num"><span>Time limit, if the card has one</span><input id="cu-min" data-ch="cu-min" type="number" inputmode="numeric" min="1" max="600" value="${C.min||''}"> min</label><label class="f">Until it is cleared, the seekers ${sel('cu-stop',[['','may ask and ride'],['ask','may not ask questions'],['ride','may not take trains'],['both','may not ask or take trains']],C.stop)}</label>`;
     if(two)h+='<p class="warn">Another curse already stops questions or trains. Only one of those may be active at a time.</p>';
-    return h+btn('Log it and tell the other phone','cursego','','main');
+    return h+btn('Log it and tell the other phone','cursego','','main'+(late?' off':''))+(fx&&!C.edit?btn('My card says something else','curseedit','','link'):'');
   };
+  act.curseedit=()=>{C.edit=1;again()};
+  const pickCurse=n=>{const fx=Game.FX[n];C={n,stop:fx?.stop||'',min:fx?.min?.[big()]||'',b:[]}};
   /* power-ups played: vetoes and moves are already in the game, the rest are noted */
   const played=()=>[...S.powers,...S.log.filter(e=>e.s==='veto').map(e=>({n:'Veto',t:e.ta,x:name(e)})),...S.round.pauses.filter(p=>p.why==='move').map(p=>({n:'Move',t:p.a}))].sort((a,b)=>b.t-a.t);
   const item=(n,txt,tag,cls,doit,x)=>`<li><button data-do="${doit}" data-x="${esc(x)}"><span>${esc(n)}<small>${esc(txt)}</small></span><b class="${cls}">${tag}</b></button></li>`;
   const cardsBody=()=>{
     const on=curses(),pw=played(),times=n=>n>1?`Played ×${n}`:n?'Played':'';
-    return head('Curses and power-ups')+`<p class="note">Tap one to log it or read more. The card itself has the full text.</p><p class="lab">Power-ups</p><ol class="log">${Object.entries(Game.POWERS).map(([n,t])=>item(n,t,times(pw.filter(p=>p.n===n).length),'','power',n)).join('')}</ol><p class="lab">Curses</p><ol class="log">${Object.entries(Game.CURSES).map(([n,t])=>{const all=S.curses.filter(c=>c.n===n),a=on.find(c=>c.n===n);return item(n,t,a?'Active':times(all.length),a?'open':'',a?'cursesee':'curse',a?a.u:n)}).join('')}</ol>`};
+    return head('Curses and power-ups')+`<p class="note">Tap one to log it or read more. If your card says something else, the card decides.</p><p class="lab">Power-ups</p><ol class="log">${Object.entries(Game.POWERS).map(([n,t])=>item(n,t,times(pw.filter(p=>p.n===n).length),'','power',n)).join('')}</ol><p class="lab">Curses</p><ol class="log">${Object.keys(Game.CURSES).map(n=>{const t=what(n);const all=S.curses.filter(c=>c.n===n),a=on.find(c=>c.n===n);return item(n,t,a?'Active':times(all.length),a?'open':'',a?'cursesee':'curse',a?a.u:n)}).join('')}</ol>`};
   act.cards=()=>sheet(cardsBody);
   act.power=n=>sheet(()=>{const hand=!['Veto','Randomize','Move'].includes(n),l=played().filter(p=>p.n===n),c=clock();
     return head(n)+`<p>${esc(Game.POWERS[n])}</p>${l.map(p=>`<p class="note">Played at ${at(p.t)}${p.x?`, on ${esc(p.x)}`:''}.</p>`).join('')}${hand&&S.role==='hide'&&running()?btn('I played this card','powerlog',n,'main')+'<p class="note">Noted on this phone only. The seekers do not need to know.</p>':''}${n==='Move'&&c.phase==='seeking'&&!c.open?btn('Play Move','move','','main'):''}${hand&&l.length?btn('Remove the last one','powerdrop',n,'link'):''}${btn('Back to the list','cards')}`});
   act.powerlog=n=>{save(s=>s.powers.push({n,t:now()}));act.cards();toast(n+': noted.')};
   act.powerdrop=n=>{save(s=>{const i=s.powers.findLastIndex(p=>p.n===n);if(i>=0)s.powers.splice(i,1)});act.cards()};
-  act.curse=n=>{if(!running())return toast('Start the round first.');C={n:n||'',stop:'',b:[]};sheet(curseBody)};
+  act.curse=n=>{if(!running())return toast('Start the round first.');pickCurse(n||'');sheet(curseBody)};
   const setCurse=c=>save(s=>{s.curses=[...s.curses.filter(x=>x.u!==c.u),c];if(c.b)s.bans=[...new Set([...s.bans,...c.b])]});
-  const tellCurse=c=>share([`🟥 CURSE: ${c.n.toUpperCase()}${c.done?' IS OVER':''}`,...(c.done?[]:[c.b?`Banned: ${c.b.map(qname).join('; ')}`:Game.CURSES[c.n]].filter(Boolean)),...(c.stop&&!c.done?[`⛔ ${Game.STOPS[c.stop]}`]:[]),`🕒 ${c.done?`Over at ${at(c.done)}`:`Played ${at(c.t)}${c.min?`, lasts ${c.min} min`:''}`}`,...(c.bonus?[`🎁 Hider wins ${c.bonus} min`]:[]),'','Tap to log it:'].join('\n'),link('k',c));
+  const tellCurse=c=>share([`🟥 CURSE: ${c.n.toUpperCase()}${c.bonus?'':c.done?' IS DONE':''}`,...(c.done||c.bonus?[]:[c.b?`Banned: ${c.b.map(qname).join('; ')}`:what(c.n)].filter(Boolean)),...(c.stop&&!c.done&&!c.bonus?[`⛔ ${Game.STOPS[c.stop]}`]:[]),`🕒 ${c.bonus?at(now()):c.done?`Done at ${at(c.done)}`:`Played ${at(c.t)}${c.min?`, lasts ${c.min} min`:''}`}`,...(c.bonus?[`🎁 Hider wins ${c.bonus} min`]:[]),'','Tap to log it:'].join('\n'),link('k',c));
   act.cursego=()=>{const c=Game.cleanK({u:uid(),t:now(),n:C.n,min:+C.min||undefined,stop:C.stop,b:C.n==='Drained Brain'?C.b:[]});if(!c)return toast('Choose the curse first.');if(c.b)c.done=c.t;close();setCurse(c);toast(c.b?'Those questions are banned on this phone.':'Curse logged.');tellCurse(c.b?{...c,done:undefined}:c)};
-  act.cursesee=u=>sheet(()=>{const c=S.curses.find(c=>c.u===u);if(!c)return'<p>Gone.</p>';const on=Game.cursed(c,S.round.pauses);
-    return head(c.n)+`<p>Played at ${at(c.t)}. <b>${c.b?'Questions banned':on?c.min?`<span data-tick="curse" data-u="${u}"></span>`:'Active until cleared':'Over'}</b></p><p class="note">${esc(Game.CURSES[c.n]||'Check the card.')}</p>${c.b?`<p>${c.b.map(qname).map(esc).join('; ')}. Lift one under Clues.</p>`:''}${c.stop&&on?`<p class="warn">${Game.STOPS[c.stop]}.</p>`:''}${c.b?'':`<label class="f num"><span>Minutes the hider won, if any</span><input id="cu-bonus" type="number" inputmode="numeric" min="0" max="600" value="${c.bonus||''}"> min</label>${btn(c.done?'Save the minutes':'It is over: tell the other phone','cursedone',u,'main')}`}${c.done?'':btn('Send it again','cursesend',u)}${btn('Logged by mistake: remove it','cursedrop',u,'link')}`});
-  act.cursedone=u=>{const c={...S.curses.find(c=>c.u===u)},b=+$('#cu-bonus').value;c.done??=now();delete c.bonus;if(b>0&&b<=600)c.bonus=b;close();setCurse(c);toast('Curse over.');tellCurse(c)};
+  act.cursesee=u=>sheet(()=>{const c=S.curses.find(c=>c.u===u);if(!c)return'<p>Gone.</p>';const on=curses().some(x=>x.u===u),fx=Game.FX[c.n],win=fx?.bonus?.[big()];
+    return head(c.n)+`<p>Played at ${at(c.t)}. <b>${c.b?'Questions banned':on?c.min?`<span data-tick="curse" data-u="${u}"></span>`:'Active until cleared':'Over'}</b></p><p>${esc(what(c.n))}</p>${Game.CURSES[c.n]?`<p class="note">${esc(Game.CURSES[c.n])}</p>`:''}${c.b?`<p>${c.b.map(qname).map(esc).join('; ')}. Lift one under Clues.</p>`:''}${c.stop&&on?`<p class="warn">${Game.STOPS[c.stop]}.</p>`:''}${c.b?'':fx?`${on?btn((fx.ok||(fx.stop?'They have done it':'It is over'))+': tell the other phone','cursedone',u,'main'):''}${win?c.bonus?`<p class="big">Hider won ${c.bonus} min</p>${btn('Take the minutes back','cursebonus',u+'|0','link')}`:btn(`${fx.why}: hider wins ${win} min`,'cursebonus',u+'|'+win):''}`:`<label class="f num"><span>Minutes the hider won, if any</span><input id="cu-bonus" type="number" inputmode="numeric" min="0" max="600" value="${c.bonus||''}"> min</label>${btn(c.done?'Save the minutes':'It is over: tell the other phone','cursedone',u,'main')}`}${c.done?'':btn('Send it again','cursesend',u)}${btn('Logged by mistake: remove it','cursedrop',u,'link')}`});
+  act.cursedone=u=>{const c={...S.curses.find(c=>c.u===u)},i=$('#cu-bonus'),b=+i?.value;c.done??=now();if(i){delete c.bonus;if(b>0&&b<=600)c.bonus=b}close();setCurse(c);toast(c.stop?'Done. They may go on.':'Curse over.');tellCurse(c)};
+  /* minutes the card promises, for example when the egg cracks, long after the questions are open again */
+  act.cursebonus=x=>{const[u,b]=x.split('|'),c={...S.curses.find(c=>c.u===u)};if(+b)c.bonus=+b;else delete c.bonus;close();setCurse(c);toast(+b?`The hider wins ${b} min. It is added at the end.`:'Minutes taken back on this phone.');if(+b)tellCurse(c)};
   act.cursesend=u=>tellCurse(S.curses.find(c=>c.u===u));
   act.cursedrop=u=>{close();save(s=>{const c=s.curses.find(c=>c.u===u);if(c?.b)s.bans=s.bans.filter(q=>!c.b.includes(q));s.curses=s.curses.filter(c=>c.u!==u)});toast('Removed on this phone. Undo is under Clues.')};
   const moveNow=(n,t,min)=>save(s=>{s.log.forEach(e=>e.old=1);if(!s.round.gone.includes(n))s.round.gone.push(n);if(!s.round.pauses.some(p=>p.b==null))s.round.pauses.push({a:t,b:null,why:'move',...(min&&{min})});s.station=null;s.thermo=null});
@@ -361,7 +371,7 @@ const Track=(()=>{
       return sheet(()=>head('The hider plays Move')+`<p>Old station: <b>${esc(v.mv)}</b>. Stay where you are and ask nothing${v.min?` for ${v.min} min`:' until the move is over'}. The clock is stopped.</p><p class="note">The shading clears, because the old answers no longer help.</p>${btn('Log the Move','movetake','','main')}${btn('Not now','close')}`)}
     const c=Game.cleanK(o);if(!c)return toast('That curse link is damaged. Ask for it again.');
     if(c.t<S.round.t0-6e5)return toast('That curse is from an earlier round.');
-    if(c.b)c.done=c.t;setCurse(c);view('round');act.cursesee(c.u);toast(c.b?'Those questions are now banned here too.':c.done?'Curse over.':'Curse logged.');
+    if(c.b)c.done=c.t;setCurse(c);view('round');act.cursesee(c.u);toast(c.b?'Those questions are now banned here too.':c.bonus?`The hider wins ${c.bonus} min.`:c.done?'Done. You may go on.':'Curse logged.');
   }
   act.addhand=()=>{view('q');toast(S.role==='hide'?'Tap the question the seekers asked.':'Tap the question, set where you asked from, then tap "Already asked another way".')};
   function hash(){if(!app||!/^#[qasczk]=/.test(location.hash))return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);take(h)}
@@ -504,7 +514,7 @@ const Track=(()=>{
   /* ---------- events ---------- */
   document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b){if(b.classList.contains('off'))return toast(S.undo.length||b.dataset.do!=='undo'?'Not yet: see the note above.':'Nothing to undo.');return act[b.dataset.do]?.(b.dataset.x,b)}const t=e.target.closest('[data-q]');if(t)tile(t.dataset.q)});
   const putHand=(k,v)=>{D[k]=W.stations.find(s=>s.n===v)?.ll;D[k+'n']=v;D.near=null};
-  const CH={'an-at':v=>act.sendat(v),'cu-n':v=>C.n=v,'cu-stop':v=>C.stop=v,'cu-min':v=>C.min=v,'cu-b':(v,t)=>C.b=t.checked?[...C.b,t.dataset.k]:C.b.filter(q=>q!==t.dataset.k),'d-line':v=>D.line=v,'d-st':v=>D.st=v,'d-near':v=>D.near=v,'h-p':v=>putHand('p',v),'h-p2':v=>putHand('p2',v),'my-st':v=>save(s=>s.station=v||null),chalice:(v,t)=>save(s=>s.chalice=t.checked?1:0),
+  const CH={'an-at':v=>act.sendat(v),'cu-n':v=>pickCurse(v),'cu-stop':v=>C.stop=v,'cu-min':v=>C.min=v,'cu-b':(v,t)=>C.b=t.checked?[...C.b,t.dataset.k]:C.b.filter(q=>q!==t.dataset.k),'d-line':v=>D.line=v,'d-st':v=>D.st=v,'d-near':v=>D.near=v,'h-p':v=>putHand('p',v),'h-p2':v=>putHand('p2',v),'my-st':v=>save(s=>s.station=v||null),chalice:(v,t)=>save(s=>s.chalice=t.checked?1:0),
     block:(v,t)=>rule(s=>s.rules.off=t.checked?[...s.rules.off,t.dataset.k]:s.rules.off.filter(q=>q!==t.dataset.k)),
     rule:(v,t)=>rule(s=>s.rules[t.dataset.k]=+v),tick:(v,t)=>{const{c,k}=t.dataset;save(s=>{const l=new Set(s.edits.off[c]||[]);t.checked?l.delete(k):l.add(k);s.edits.off[c]=[...l]},false);world();render()}};
   document.addEventListener('change',e=>{const k=e.target.dataset?.ch;if(k){CH[k]?.(e.target.value,e.target);if(!['tick','mv'].includes(k))again()}});

@@ -112,6 +112,11 @@ test('long rules: every curse and power-up has a note, and no US units stand alo
   const L=new Function(fs.readFileSync(path.join(__dirname,'../rules.js'),'utf8')+';return RULES_LONG')(),all=L.flatMap(([c,x])=>x),notes=L.find(([c])=>c==='Curses: notes for each one')[1].map(x=>x[0]);
   assert.deepEqual(notes,Object.keys(Game.CURSES));
   for(const[n,t]of all){assert.ok(n&&t.length>10,n);if(/\bfeet\b(?! or about)/i.test(t.replace(/Gambler's Feet/g,'')))assert.match(t,/about \d+ m/);assert.doesNotMatch(t,/\bmiles?\b|\binch/i)}});
+test('curse cards: all 24 know what they do, in both sizes, with nothing left to fill in',()=>{
+  assert.deepEqual(Object.keys(Game.FX).sort(),Object.keys(Game.CURSES).sort());
+  for(const[n,f]of Object.entries(Game.FX)){for(const i of[0,1,null]){const t=Game.curseText(n,i);assert.ok(t.length>20&&!/[{}]|undefined/.test(t),n+': '+t)}assert.ok(f.cost,n);assert.ok(!f.stop||Game.STOPS[f.stop],n);assert.equal(!!f.bonus,!!f.why,n);
+    for(const k of['min','bonus'])if(f[k])assert.ok(f.v.some(v=>v+''===f[k]+''),n+': the text and the number differ')}
+  assert.match(Game.curseText('Egg Partner',0),/wins 30 min/);assert.match(Game.curseText('Egg Partner',1),/wins 45 min/);assert.match(Game.curseText('Egg Partner'),/30 min \(small\) or 45 min \(medium\)/)});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
 test('blocked questions travel with the rules; links from another game are refused',()=>{

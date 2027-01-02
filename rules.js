@@ -102,7 +102,7 @@ const RULES_LONG=[
   ['What a curse is','Each one is different. It slows the seekers down, stops them asking, or just annoys them.\nIt works once and lasts for a certain time. After use it is discarded and leaves your hand.'],
   ['More than one','You may play several curses at once.\nBut only one active curse may be stopping the seekers from asking questions or using transit.\nWhile such a curse is active, wait until it is cleared before you play another curse.'],
   ['Clearing','The seekers must tell the hider when they have cleared such a curse.'],
-  ['The card comes first','These are the book\'s extra notes for disputes. What a curse does, and for how long, is on the card.']]],
+  ['The card comes first','Each curse below starts with what the card does, then the book\'s notes for disputes. If your printed card says something else, the card decides.']]],
 ['Curses: notes for each one',[
   ['Bird Guide','The bird must be in the picture from the first moment of the video. Any recognisable part of it is enough. The seekers may try as often as they like.'],
   ['Bridge Troll','A bridge is any raised structure that people or vehicles cross. Every seeker needs some part of their body under it when the next question is asked. Remove the card if the map has no bridges.'],

@@ -89,10 +89,10 @@ const Help=(()=>{
       ['#round [data-do=pause],#round [data-do=resume]','Pause / Carry on','Stops and restarts the clock. Tap it on both phones.'],
       ['#round [data-do=endgame]','End game has begun','Tap it on both phones when the seekers are in the hiding zone and off transit. The hider then stays put.'],
       ['#round [data-do=move]','Hider plays Move','Stops the clock, clears the shading and rules out the old station. It sends a link, so the other phone does the same. Type the time on the card and both phones carry on by themselves.'],
-      ['#round [data-do=curse]','Log a curse','Pick the curse, its time limit, and whether it stops questions or trains. The link puts it on the other phone. If it stops questions, asking is locked until it is over.'],
+      ['#round [data-do=curse]','Log a curse','Pick the curse. The app knows what it does, how long it lasts and what it stops, and the link puts it on the other phone. If it stops questions, asking is locked until you say they have done it.'],
       ['#round [data-do=cards]','See the full list','Every curse and power-up with a short reminder, and which ones are active or already played. Tap one to log it.'],
       ['#round [data-do=power]','A power-up in the list','Shows what it does and when it was played.'],
-      ['#round [data-do=cursesee]','A curse in the list','Shows what it does and the time left. Tap it to say it is over, or to note minutes the hider won.'],
+      ['#round [data-do=cursesee]','A curse in the list','Shows what it does and the time left. Tap it to say they have done it, or that the hider wins minutes, for example when the egg cracks.'],
       ['#round [data-do=found]','Found the hider','Ends the round. Tap it on both phones, add the time bonus cards and save the run. Each phone then swaps sides for the next round.'],
       ['#round [data-do=cancel]','Cancel this round','Clears the clock. Undo is under Clues.'],
       ['#round .f.check','Overflowing Chalice','Tick it while that curse is active: one extra card on every draw.'],
@@ -124,7 +124,7 @@ const Help=(()=>{
   let tab='now',back=null;
   /* the rules: the short version open, every chapter of the long one folded; a search opens what matches */
   let find='';
-  const chapters=[['The short version',LIST.rules.map(([,n,t])=>[n,t])],...RULES_LONG];
+  const chapters=[['The short version',LIST.rules.map(([,n,t])=>[n,t])],...RULES_LONG.map(([c,x])=>[c,x.map(([n,t])=>c.startsWith('Curses: notes')&&Game.FX[n]?[n,'The card: '+Game.curseText(n)+'\nPrice: '+Game.FX[n].cost+(Game.FX[n].noEnd?'\nIt cannot be played in the end game.':'')+'\n'+t]:[n,t])])];
   const rules=()=>{
     const w=find.trim().toLowerCase().split(/\s+/).filter(Boolean),l=chapters.slice(w.length?1:0).map(([c,x])=>[c,x.filter(([n,t])=>w.every(k=>(c+' '+n+' '+t).toLowerCase().includes(k)))]).filter(([,x])=>x.length);
     if(w.length)l.sort((a,b)=>b[1].some(([n])=>w.every(k=>n.toLowerCase().includes(k)))-a[1].some(([n])=>w.every(k=>n.toLowerCase().includes(k))));
