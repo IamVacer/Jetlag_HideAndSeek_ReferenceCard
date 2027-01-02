@@ -152,6 +152,9 @@ const Game=(()=>{
   const STOPS={ask:'No questions until it is cleared',ride:'No trains until it is cleared',both:'No questions and no trains until it is cleared'};
   const curseEnd=(c,ps,now)=>c.min?stretch(c.t,c.min*6e4,ps,now):null;
   const cursed=(c,ps,now=Date.now())=>!c.done&&(!c.min||curseEnd(c,ps,now)>now);
+  /* "12:24" on a Singapore clock as a moment: today, or just past midnight. Null when it has already gone */
+  const DAY=864e5,SGT=288e5;
+  const clockTime=(s,now=Date.now())=>{const m=/^(\d\d?):(\d\d)/.exec(s||'');if(!m)return null;let t=Math.floor((now+SGT)/DAY)*DAY-SGT+(m[1]*60+ +m[2])*6e4;if(t<now-6e4&&t+DAY<now+DAY/8)t+=DAY;return t>=now-6e4?Math.max(t,now):null};
   const late=(e,rules,ps,now=Date.now())=>(e.ta??now)>due(e,rules,ps,now);
   function reward(e,rules,ps,extra=0){
     if(e.s==='veto')return'No cards: vetoed.';if(e.s==='done'&&late(e,rules,ps))return'No cards: answered late.';
@@ -222,6 +225,6 @@ const Game=(()=>{
     const ed={off:{},add:{}};for(const c in PLACE){const f=o.edits?.off?.[c],a=o.edits?.add?.[c];if(Array.isArray(f))ed.off[c]=f.filter(k=>okS(k,30)).slice(0,1000);if(Array.isArray(a))ed.add[c]=a.filter(x=>Array.isArray(x)&&okS(x[0],60)&&okLL(x[1])).slice(0,50)}
     return{rules:cleanRules(o.rules),areas,edits:ed,t0:okT(o.t0)?o.t0:null};
   }
-  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanK,cleanMove,CURSES,STOPS,curseEnd,cursed,stretch,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
+  return{CATS,PLACE,Q,ORDER,DIV,LINES,RULES,TENT,WORD,base,km,World,ask,said,times,limit,due,late,reward,clock,hms,enc,dec,zip,unzip,cleanQ,cleanA,cleanLog,cleanK,cleanMove,CURSES,STOPS,curseEnd,cursed,stretch,clockTime,cleanSetup,cleanRules,onLine,key,over,tag,linkFits,joinRound};
 })();
 if(typeof module!=='undefined')module.exports=Game;

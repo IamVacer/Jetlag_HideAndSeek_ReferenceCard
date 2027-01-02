@@ -249,22 +249,25 @@ const Track=(()=>{
     if(!byStation&&!kinds&&!['hand','photo','never'].includes(q.kind)){h+=whereBox();if(st&&h0&&Geo.dist(h0.ll,st.ll)>S.rules.zone+GPSLACK)h+=`<p class="warn">You are ${km(Geo.dist(h0.ll,st.ll))} from ${esc(st.n)}, outside your hiding zone.</p>`}
     if(t.a){h+=`<p class="big">${esc(t.name||Game.WORD[t.a])}</p>${t.note?`<p>${esc(t.note)}</p>`:''}`;if(t.by<Math.max(GPSLACK,h0?.acc||0)&&!byStation)h+=`<p class="warn">Close call: only ${km(t.by)} from the dividing line, and GPS can be off by that much. Check it in your map app.</p>`}
     else h+=`<p class="note">${t.need==='you'?'Work this one out yourself, then tap the answer.':t.need==='station'?'Choose your station to get the answer.':'Set your position to get the answer.'}</p>`;
+    if(!e.hand){const last=Math.floor(Game.due(e,S.rules,S.round.pauses)/6e4)*6e4,hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Singapore'});
+      h+=`<div class="where"><b>When will you send it?</b><span>${e.sendAt?`${at(e.sendAt)}. Schedule it for then in your chat.${e.sendAt>Game.due(e,S.rules,S.round.pauses)?' That is late: no cards, and your clock stops.':''}`:'Now'}</span><div class="row">${e.sendAt?btn('Send now instead','sendat',''):last>now()?btn(`Last minute: ${at(last)}`,'sendat',hm(last)):''}<label class="f">Or a time <input id="an-at" data-ch="an-at" type="time" value="${e.sendAt?hm(e.sendAt):''}"></label></div></div>`}
     h+='<div class="row wrap">';const mk=(a,l)=>btn(t.a===a?(e.hand?'Save: ':'Send: ')+l:l,'reply',a,t.a===a?'main':'');
     if(q.kind==='tent'){const l=(W.mine(e).list||[]);h+=[...l.map(p=>[p.k,esc(p.n)]),['out','Not within reach']].sort((a,b)=>(b[0]===t.a)-(a[0]===t.a)).map(([a,l])=>mk(a,l)).join('')}
     else h+=[...c.yes].sort((a,b)=>(b===t.a)-(a===t.a)).map(a=>mk(a,Game.WORD[a])).join('');
     if(t.a==='null'||q.kind==='hand'||q.kind==='never')h+=mk('null','Null: none on the map');
     return h+btn('Play Veto','reply','veto')+(e.hand?'':btn('Play Randomize','reply','random'))+`</div><p class="note">${e.hand?'Nothing is sent. Tell the seekers the answer yourself.':'Your position stays on this phone. Only the answer is sent.'}</p>`+btn('What do these buttons do?','help','answer','link');
   }
+  act.sendat=v=>{const t=v?Game.clockTime(v):null;if(v&&!t)toast('That time has already passed.');I.sendAt=t||undefined;again()};
   const GPSLACK=25;
   act.see=()=>{const e=I;close();view('map');map.setView([(e.p2||e.p)[1],(e.p2||e.p)[0]],15);seek.clearLayers();[e.p,e.p2].filter(Boolean).forEach((p,i)=>L.circleMarker([p[1],p[0]],{pane:'stations',radius:10,color:'#fff',weight:3,fillColor:'#e63329',fillOpacity:1}).bindTooltip(e.p2?i?'End':'Start':'Seekers',{permanent:true,direction:'top',className:'lbl sk'}).on('click',()=>sheet(answerBody)).addTo(seek));toast('Tap the red dot to go back to the question.')};
   act.reply=a=>{
-    const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=S.log.find(x=>x.u===e.u)?.ta??now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
+    const e=I,prev=S.log.find(x=>x.u===e.u),s=a==='veto'||a==='random'?a:'done',ta=e.sendAt>now()?e.sendAt:prev?.ta<=now()?prev.ta:now(),place=s==='done'&&Q[e.q].kind==='tent'&&W.pick(Q[e.q].x,a)?.n,ans={u:e.u,s,ta,...(s==='done'&&{a}),...(place&&{an:place})};
     save(st=>{st.log=st.log.filter(x=>x.u!==e.u);if(s!=='random')st.log.push({...e,...ans});if(e.end&&!st.round.end&&st.round.t0)st.round.end=e.t});
     const done={...e,...ans};close();if(!e.hand)sendAnswer(done,prev?.s==='done');
-    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,chalice()))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
+    if(s!=='random')setTimeout(()=>sheet(()=>head('Your cards',CATS[Q[e.q].cat].c)+`<p class="big">${prev?.s==='done'?'Answer changed. No new cards.':esc(Game.reward(done,S.rules,S.round.pauses,chalice()))}</p>${e.swap?'<p class="note">Skip this if you drew cards for the question they took back.</p>':''}${e.sendAt>now()?`<p>In your chat, schedule the message for <b>${at(e.sendAt)}</b>. It already says you answered then.</p>`:''}${e.hand?`<p>Tell the seekers: <b>${s==='veto'?'Veto':esc(Game.said(done,W))}</b>.</p>`:btn('Send the answer again','again','','main')}${btn('Close','close')}`),50);
     act.again=()=>sendAnswer(done,prev?.s==='done');
   };
-  act.reanswer=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{a,an,ta,s,x,swap,...q}=e;incoming(q)};
+  act.reanswer=u=>{const e=S.log.find(x=>x.u===u);if(!e)return;const{a,an,ta,s,x,swap,sendAt,...q}=e;if(ta>now())q.sendAt=ta;incoming(q)};
   act.resendans=u=>{const e=S.log.find(x=>x.u===u);if(e)sendAnswer(e)};
   act.station=()=>{const back=sheetFn;sheet(()=>head('Your hiding station')+`<p class="note">It stays on this phone.</p><label class="f">Station ${sel('my-st',[['','Choose'],...[...W.stations].sort((a,b)=>a.n<b.n?-1:1).map(s=>[s.n,s.n])],S.station||'')}</label>${btn('Done','stdone','','main')}`);act.stdone=()=>back?sheet(back):close()};
   act.hidehere=n=>{save(s=>s.station=n);app.hide();toast(n+' is your station. It stays on this phone.')};
@@ -489,7 +492,7 @@ const Track=(()=>{
   /* ---------- events ---------- */
   document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b){if(b.classList.contains('off'))return toast(S.undo.length||b.dataset.do!=='undo'?'Not yet: see the note above.':'Nothing to undo.');return act[b.dataset.do]?.(b.dataset.x,b)}const t=e.target.closest('[data-q]');if(t)tile(t.dataset.q)});
   const putHand=(k,v)=>{D[k]=W.stations.find(s=>s.n===v)?.ll;D[k+'n']=v;D.near=null};
-  const CH={'cu-n':v=>C.n=v,'cu-stop':v=>C.stop=v,'cu-min':v=>C.min=v,'cu-b':(v,t)=>C.b=t.checked?[...C.b,t.dataset.k]:C.b.filter(q=>q!==t.dataset.k),'d-line':v=>D.line=v,'d-st':v=>D.st=v,'d-near':v=>D.near=v,'h-p':v=>putHand('p',v),'h-p2':v=>putHand('p2',v),'my-st':v=>save(s=>s.station=v||null),chalice:(v,t)=>save(s=>s.chalice=t.checked?1:0),
+  const CH={'an-at':v=>act.sendat(v),'cu-n':v=>C.n=v,'cu-stop':v=>C.stop=v,'cu-min':v=>C.min=v,'cu-b':(v,t)=>C.b=t.checked?[...C.b,t.dataset.k]:C.b.filter(q=>q!==t.dataset.k),'d-line':v=>D.line=v,'d-st':v=>D.st=v,'d-near':v=>D.near=v,'h-p':v=>putHand('p',v),'h-p2':v=>putHand('p2',v),'my-st':v=>save(s=>s.station=v||null),chalice:(v,t)=>save(s=>s.chalice=t.checked?1:0),
     block:(v,t)=>rule(s=>s.rules.off=t.checked?[...s.rules.off,t.dataset.k]:s.rules.off.filter(q=>q!==t.dataset.k)),
     rule:(v,t)=>rule(s=>s.rules[t.dataset.k]=+v),tick:(v,t)=>{const{c,k}=t.dataset;save(s=>{const l=new Set(s.edits.off[c]||[]);t.checked?l.delete(k):l.add(k);s.edits.off[c]=[...l]},false);world();render()}};
   document.addEventListener('change',e=>{const k=e.target.dataset?.ch;if(k){CH[k]?.(e.target.value,e.target);if(!['tick','mv'].includes(k))again()}});

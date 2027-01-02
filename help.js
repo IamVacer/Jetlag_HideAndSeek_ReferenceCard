@@ -59,6 +59,7 @@ const Help=(()=>{
     answer:[
       [null,'Use GPS / Pick on map','Sets where you stand, so the app can work out the answer. It stays on your phone.'],
       [null,'See the seekers on the map','Shows where they asked from. Tap the red dot to go back.'],
+      [null,'When will you send it?','If you will schedule the message, pick that time first. The card and the clock then use the time you send it, not the time you prepared it. "Last minute" is the latest time that still earns cards.'],
       [null,'The red Send button','The answer the app worked out. Check it, tap it, then send the link in your chat.'],
       [null,'The other answers','Tap one of these instead if the app is wrong.'],
       [null,'Change my answer','Under Clues, tap a question you answered. Pick the right answer and send the new link; it replaces the old one on both phones.'],

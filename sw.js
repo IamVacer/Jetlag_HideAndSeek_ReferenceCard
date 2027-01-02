@@ -1,6 +1,6 @@
 /* Keeps the app working with a weak or missing signal.
    After changing any file run: node tools/version.js  (it stamps VERSION, which is how phones notice an update). */
-const VERSION='ebed9e5360';
+const VERSION='8755e8b1bc';
 const FILES=['./','app.css','app.js','geo.js','game.js','track.js','help.js','vendor/leaflet.js','vendor/leaflet.css','data/regions.json','data/areas.json','data/subzones.json','data/stations.json','data/lines.json','data/places.json','data/borders.json'];
 const APP='jl-app-'+VERSION,MAP='jl-map-1',MAX=1200;
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'}))))));

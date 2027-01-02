@@ -103,6 +103,11 @@ test('curses: time limits stretch with a pause, and links carry only known field
   assert.deepEqual(Game.cleanK({...c,stop:'x',min:-1,bonus:1e9}),{u:'aaaa1',n:'Bridge Troll',t:T0});assert.equal(Game.cleanK({...c,u:'<b>'}),null);
   assert.deepEqual(Game.cleanMove({mv:'A',t:T0,min:20,to:'B'},['A']),{mv:'A',t:T0,min:20});assert.equal(Game.cleanMove({mv:'Z',t:T0},['A']),null);
   assert.equal(Object.keys(Game.CURSES).length,24)});
+test('a scheduled answer: the clock time is read in Singapore time and counts from when it is sent',()=>{
+  const at=s=>Date.parse(s+'+08:00'),n=at('2027-01-02T12:18:30');
+  assert.equal(Game.clockTime('12:24',n),at('2027-01-02T12:24:00'));assert.equal(Game.clockTime('12:18',n),n);assert.equal(Game.clockTime('12:10',n),null);assert.equal(Game.clockTime('',n),null);assert.equal(Game.clockTime('00:01',n),null);
+  assert.equal(Game.clockTime('00:03',at('2027-01-02T23:58:00')),at('2027-01-03T00:03:00'));
+  const e={...ent('p-1','sent'),t:at('2027-01-02T12:14:20')},r=Game.base('small');assert.ok(!Game.late({...e,ta:at('2027-01-02T12:24:00')},r,[]));assert.ok(Game.late({...e,ta:at('2027-01-02T12:25:00')},r,[]))});
 test('57 questions in a small game, 70 in a medium one',()=>{const q=Object.values(Game.Q);assert.equal(q.filter(x=>!x.medium).length,57);assert.equal(q.length,70)});
 
 test('blocked questions travel with the rules; links from another game are refused',()=>{
